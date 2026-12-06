@@ -177,9 +177,20 @@ TEXT _cgo_reginit(SB),NOSPLIT|NOFRAME,$0-0
 	BR	runtime·reginit(SB)
 
 TEXT runtime·reginit(SB),NOSPLIT|NOFRAME,$0-0
-	// set R0 to zero, it's expected by the toolchain
+	// set F30 and F31 to the decimal masks and R0 to zero,
+	// both expected by the toolchain
+	SET_DPD_MASKS(R0)
 	XOR R0, R0
 	RET
+
+// sigpanic0 is injected by preparePanic in place of sigpanic. The
+// signal may arrive in ABI0 code, which can change F30 and F31, so set
+// them as ABIInternal code expects before entering sigpanic.
+TEXT runtime·sigpanic0(SB),NOSPLIT|NOFRAME,$0-0
+	SET_DPD_MASKS(R31)
+	MOVD	$runtime·sigpanic<ABIInternal>(SB), R12
+	MOVD	R12, CTR
+	BR	(CTR)
 
 TEXT runtime·mstart(SB),NOSPLIT|TOPFRAME,$0
 	BL	runtime·mstart0(SB)

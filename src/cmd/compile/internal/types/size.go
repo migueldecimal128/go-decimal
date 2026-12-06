@@ -783,3 +783,14 @@ func PtrDataSize(t *Type) int64 {
 // cmd/compile/internal/abi). The registers carry the bits of the value's
 // memory form, as the integer registers do elsewhere.
 func DecimalInFPRs() bool { return buildcfg.GOARCH == "ppc64le" }
+
+// DPDMaskRegs reports whether F30 and F31 permanently hold the masks
+// that convert a decimal between its memory form and DPD: F30 holds the
+// encoding of 0E+0 as a decimal128's high word (0x2208000000000000) and
+// F31 that of 0E+0 as a decimal64 (0x2238000000000000), in doubleword 0
+// of VS30 and VS31. The register allocator never assigns them. ABIInternal
+// code may rely on them; ABI0 code may change them, so the compiler sets
+// them again when ABI0 code calls or returns to ABIInternal code, and the
+// runtime sets them where foreign code enters Go. Both are nonvolatile in
+// the ELFv2 ABI, so C code returns with them intact.
+func DPDMaskRegs() bool { return buildcfg.GOARCH == "ppc64le" }

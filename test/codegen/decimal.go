@@ -15,7 +15,8 @@ import "math/decimal"
 // where proved exact, with runtime calls into the kernel for general cases.
 
 func Add64(x, y decimal64) decimal64 {
-	// ppc64le:"DADD" -"CALL"
+	// The memory form converts to and from DPD against the mask kept in F31.
+	// ppc64le:"DADD" "XXLXOR VS[0-9]+, VS31" -"FMOVD [$]f64" -"CALL"
 	// amd64:"CALL internal/bid.addSlow64" -"CALL runtime.dadd64"
 	// arm64:"CALL internal/bid.addSlow64" -"CALL runtime.dadd64"
 	return x + y
@@ -55,7 +56,8 @@ func Less64(x, y decimal64) bool {
 }
 
 func Add128(x, y decimal128) decimal128 {
-	// ppc64le:"DADDQ" -"CALL"
+	// The high words convert against the mask kept in F30.
+	// ppc64le:"DADDQ" "XXLXOR VS[0-9]+, VS30" -"FMOVD [$]f64" -"CALL"
 	// UBD (the default, ubdLevel 2): decimal128-go's first-level add path
 	// narrowed to one-word coefficients, one guard ((xh^yh) | xh<<15 == 0),
 	// in front of the kernel's ties-to-even entry; operands of opposite

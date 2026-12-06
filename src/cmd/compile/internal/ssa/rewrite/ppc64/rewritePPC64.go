@@ -12479,6 +12479,35 @@ func rewriteValue_OpPPC64MTVSRD(v *ssa.Value) bool {
 	b := v.Block
 	typ := &b.Func.Config.Types
 	// match: (MTVSRD (XOR x (MOVDconst [c])))
+	// cond: dpdMaskRegs() && (c == 0x2238000000000000 || c == 0x2208000000000000)
+	// result: (XXLXORMASK <typ.Float64> [c] (MTVSRD x))
+	for {
+		if v_0.Op != ssaop.OpPPC64XOR {
+			break
+		}
+		_ = v_0.Args[1]
+		v_0_0 := v_0.Args[0]
+		v_0_1 := v_0.Args[1]
+		for _i0 := 0; _i0 <= 1; _i0, v_0_0, v_0_1 = _i0+1, v_0_1, v_0_0 {
+			x := v_0_0
+			if v_0_1.Op != ssaop.OpPPC64MOVDconst {
+				continue
+			}
+			c := ssa.AuxIntToInt64(v_0_1.AuxInt)
+			if !(dpdMaskRegs() && (c == 0x2238000000000000 || c == 0x2208000000000000)) {
+				continue
+			}
+			v.Reset(ssaop.OpPPC64XXLXORMASK)
+			v.Type = typ.Float64
+			v.AuxInt = ssa.Int64ToAuxInt(c)
+			v0 := b.NewValue0(v.Pos, ssaop.OpPPC64MTVSRD, typ.Float64)
+			v0.AddArg(x)
+			v.AddArg(v0)
+			return true
+		}
+		break
+	}
+	// match: (MTVSRD (XOR x (MOVDconst [c])))
 	// cond: (c == 0x2238000000000000 || c == 0x2208000000000000)
 	// result: (XXLXORF <typ.Float64> (MTVSRD x) (FMOVDconst <typ.Float64> [math.Float64frombits(uint64(c))]))
 	for {
@@ -14173,6 +14202,31 @@ func rewriteValue_OpPPC64XOR(v *ssa.Value) bool {
 			v.Reset(ssaop.OpPPC64XORconst)
 			v.AuxInt = ssa.Int64ToAuxInt(int64(uint16(m)))
 			v.AddArg(x)
+			return true
+		}
+		break
+	}
+	// match: (XOR (MFVSRD x) (MOVDconst [c]))
+	// cond: dpdMaskRegs() && (c == 0x2238000000000000 || c == 0x2208000000000000)
+	// result: (MFVSRD (XXLXORMASK <typ.Float64> [c] x))
+	for {
+		for _i0 := 0; _i0 <= 1; _i0, v_0, v_1 = _i0+1, v_1, v_0 {
+			if v_0.Op != ssaop.OpPPC64MFVSRD {
+				continue
+			}
+			x := v_0.Args[0]
+			if v_1.Op != ssaop.OpPPC64MOVDconst {
+				continue
+			}
+			c := ssa.AuxIntToInt64(v_1.AuxInt)
+			if !(dpdMaskRegs() && (c == 0x2238000000000000 || c == 0x2208000000000000)) {
+				continue
+			}
+			v.Reset(ssaop.OpPPC64MFVSRD)
+			v0 := b.NewValue0(v.Pos, ssaop.OpPPC64XXLXORMASK, typ.Float64)
+			v0.AuxInt = ssa.Int64ToAuxInt(c)
+			v0.AddArg(x)
+			v.AddArg(v0)
 			return true
 		}
 		break

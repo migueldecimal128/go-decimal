@@ -1093,6 +1093,17 @@ func ssaGenValue(s *ssagen.State, v *ssa.Value) {
 		p.From = obj.Addr{Type: obj.TYPE_REG, Reg: simdReg(v.Args[0].Reg())}
 		p.Reg = simdReg(v.Args[1].Reg())
 		p.To = obj.Addr{Type: obj.TYPE_REG, Reg: simdReg(v.Reg())}
+	case ssaop.OpPPC64XXLXORMASK:
+		m := int16(ppc64.REG_F30)
+		if v.AuxInt == 0x2238000000000000 {
+			m = ppc64.REG_F31
+		} else if v.AuxInt != 0x2208000000000000 {
+			v.Fatalf("XXLXORMASK of %#x", v.AuxInt)
+		}
+		p := s.Prog(ppc64.AXXLXOR)
+		p.From = obj.Addr{Type: obj.TYPE_REG, Reg: simdReg(v.Args[0].Reg())}
+		p.Reg = simdReg(m)
+		p.To = obj.Addr{Type: obj.TYPE_REG, Reg: simdReg(v.Reg())}
 	case ssaop.OpPPC64Zero128:
 		// The output may be allocated to the F0-F31 bank; XXLXOR is a VSX
 		// instruction and needs a VSX operand there (see simdReg).
@@ -1922,9 +1933,18 @@ func ssaGenValue(s *ssagen.State, v *ssa.Value) {
 		}
 
 	case ssaop.OpPPC64CALLstatic:
+		if s.ABI == obj.ABI0 && v.Aux.(*ssa.AuxCall).Fn.ABI() == obj.ABIInternal {
+			setDPDMaskRegs(s) // entering ABIInternal from ABI0
+		}
 		s.Call(v)
+		if s.ABI == obj.ABIInternal && v.Aux.(*ssa.AuxCall).Fn.ABI() == obj.ABI0 {
+			setDPDMaskRegs(s) // returning to ABIInternal from ABI0
+		}
 
 	case ssaop.OpPPC64CALLtail, ssaop.OpPPC64CALLtailinter:
+		if v.Op == ssaop.OpPPC64CALLtail && s.ABI == obj.ABI0 && v.Aux.(*ssa.AuxCall).Fn.ABI() == obj.ABIInternal {
+			setDPDMaskRegs(s) // entering ABIInternal from ABI0
+		}
 		s.TailCall(v)
 
 	case ssaop.OpPPC64CALLclosure, ssaop.OpPPC64CALLinter:
@@ -2504,4 +2524,23 @@ func dfpMoveSteps(m [][2]int16, swappable func(int16) bool) []dfpStep {
 		}
 	}
 	return steps
+}
+
+// setDPDMaskRegs sets F30 and F31 to the decimal masks that ABIInternal
+// code relies on (see types.DPDMaskRegs), through REGTMP.
+func setDPDMaskRegs(s *ssagen.State) {
+	if !types.DPDMaskRegs() {
+		return
+	}
+	for _, m := range [...]struct {
+		c int64
+		r int16
+	}{{0x2208000000000000, ppc64.REG_F30}, {0x2238000000000000, ppc64.REG_F31}} {
+		p := s.Prog(ppc64.AMOVD)
+		p.From = obj.Addr{Type: obj.TYPE_CONST, Offset: m.c}
+		p.To = obj.Addr{Type: obj.TYPE_REG, Reg: ppc64.REGTMP}
+		p = s.Prog(ppc64.AMTVSRD)
+		p.From = obj.Addr{Type: obj.TYPE_REG, Reg: ppc64.REGTMP}
+		p.To = obj.Addr{Type: obj.TYPE_REG, Reg: m.r}
+	}
 }

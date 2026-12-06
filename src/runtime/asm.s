@@ -5,8 +5,12 @@
 #include "textflag.h"
 
 #ifndef GOARCH_amd64
+#ifndef GOARCH_ppc64
+#ifndef GOARCH_ppc64le
 TEXT ·sigpanic0(SB),NOSPLIT,$0-0
 	JMP	·sigpanic<ABIInternal>(SB)
+#endif
+#endif
 #endif
 
 // See map.go comment on the need for this routine.

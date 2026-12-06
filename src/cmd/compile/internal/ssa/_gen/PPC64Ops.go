@@ -356,7 +356,8 @@ func init() {
 
 		{name: "MFVSRD", argLength: 1, reg: fpgp, asm: "MFVSRD", typ: "Int64", earlyOk: true},   // move 64 bits of F register into G register
 		{name: "MTVSRD", argLength: 1, reg: gpfp, asm: "MTVSRD", typ: "Float64", earlyOk: true}, // move 64 bits of G register into F register
-		{name: "XXLXORF", argLength: 2, reg: fp21, asm: "XXLXOR", typ: "Float64"},               // the bits of arg0 ^ arg1, doubleword 0 of their VSRs (the decimals' memory-form mask)
+		{name: "XXLXORF", argLength: 2, reg: fp21, asm: "XXLXOR", typ: "Float64"},
+		{name: "XXLXORMASK", argLength: 1, reg: fp11, asm: "XXLXOR", aux: "Int64", typ: "Float64"}, // the bits of arg0 ^ auxint, the mask held in F30 (0x2208000000000000) or F31 (0x2238000000000000); see types.DPDMaskRegs               // the bits of arg0 ^ arg1, doubleword 0 of their VSRs (the decimals' memory-form mask)
 
 		{name: "AND", argLength: 2, reg: gp21, asm: "AND", commutative: true, earlyOk: true},               // arg0&arg1
 		{name: "ANDN", argLength: 2, reg: gp21, asm: "ANDN", earlyOk: true},                                // arg0&^arg1

@@ -83,8 +83,8 @@ func (c *sigctxt) preparePanic(sig uint32, gp *g) {
 	// In case we are panicking from external C code
 	c.set_r0(0)
 	c.set_r30(uint64(uintptr(unsafe.Pointer(gp))))
-	c.set_r12(uint64(abi.FuncPCABIInternal(sigpanic)))
-	c.set_pc(uint64(abi.FuncPCABIInternal(sigpanic)))
+	c.set_r12(uint64(abi.FuncPCABI0(sigpanic0)))
+	c.set_pc(uint64(abi.FuncPCABI0(sigpanic0)))
 }
 
 func (c *sigctxt) pushCall(targetPC, resumePC uintptr) {

@@ -676,6 +676,14 @@ func (s *regAllocState) init(f *ssa.Func) {
 	if s.ZeroIntReg != noRegister {
 		s.allocatable = s.allocatable.RemoveReg(s.ZeroIntReg)
 	}
+	if s.f.Config.Arch == "ppc64le" && types.DPDMaskRegs() {
+		// F30 and F31 hold the decimal masks (see types.DPDMaskRegs).
+		for i := range s.registers {
+			if n := s.registers[i].Name; n == "F30" || n == "F31" {
+				s.allocatable = s.allocatable.RemoveReg(ssaop.Register(i))
+			}
+		}
+	}
 	if buildcfg.FramePointerEnabled && s.f.Config.FPReg >= 0 {
 		s.allocatable = s.allocatable.RemoveReg(ssaop.Register(s.f.Config.FPReg))
 	}

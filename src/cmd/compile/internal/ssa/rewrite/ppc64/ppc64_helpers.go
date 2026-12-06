@@ -9,7 +9,11 @@ import (
 
 	"cmd/compile/internal/ssa"
 	"cmd/compile/internal/ssa/ssaop"
+	"cmd/compile/internal/types"
 )
+
+// dpdMaskRegs reports whether F30 and F31 hold the decimal masks.
+func dpdMaskRegs() bool { return types.DPDMaskRegs() }
 
 func getPPC64ShiftMaskLength(v int64) int64 {
 	return int64(bits.Len64(uint64(v)))

@@ -325,6 +325,11 @@ func makeABIWrapper(f *ir.Func, wrapperABI obj.ABI) {
 		// to restore R2 after call.
 		tailcall = false
 	}
+	if types.DPDMaskRegs() && wrapperABI == obj.ABIInternal {
+		// cannot tailcall from ABIInternal to ABI0 on PPC64LE, as we
+		// need to set F30 and F31 again when returning to ABIInternal.
+		tailcall = false
+	}
 	if base.Ctxt.Arch.Name == "amd64" && wrapperABI == obj.ABIInternal {
 		// cannot tailcall from ABIInternal to ABI0 on AMD64, as we need
 		// to special registers (X15) when returning to ABIInternal.

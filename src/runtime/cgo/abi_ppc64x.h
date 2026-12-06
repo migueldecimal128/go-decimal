@@ -169,6 +169,20 @@
 // This assumes the caller's frame is compliant with the host ABI.
 // CR and LR are saved into the caller's frame per the host ABI.
 // R0 is initialized to $0 as expected by Go.
+// SET_DPD_MASKS sets F30 and F31 to the masks that Go code on ppc64le
+// uses to convert a decimal between its memory form and DPD: the
+// encoding of 0E+0 as a decimal128's high word and as a decimal64
+// (see cmd/compile/internal/types.DPDMaskRegs). It clobbers tmp.
+#ifdef GOARCH_ppc64le
+#define SET_DPD_MASKS(tmp)                \
+	MOVD	$0x2208000000000000, tmp  \
+	MTVSRD	tmp, F30                  \
+	MOVD	$0x2238000000000000, tmp  \
+	MTVSRD	tmp, F31
+#else
+#define SET_DPD_MASKS(tmp)
+#endif
+
 #define STACK_AND_SAVE_HOST_TO_GO_ABI(extra)                       \
 	MOVD	LR, R0                                             \
 	MOVD	R0, 16(R1)                                         \
@@ -178,6 +192,7 @@
 	SAVE_GPR(extra+FIXED_FRAME)                                \
 	SAVE_FPR(extra+FIXED_FRAME+SAVE_GPR_SIZE)                  \
 	SAVE_VR(extra+FIXED_FRAME+SAVE_GPR_SIZE+SAVE_FPR_SIZE, R0) \
+	SET_DPD_MASKS(R0)                                          \
 	MOVD	$0, R0
 
 // This unstacks the frame, restoring all callee-save registers

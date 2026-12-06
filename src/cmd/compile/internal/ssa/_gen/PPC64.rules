@@ -367,7 +367,10 @@
 (Select(0|1) <t> x) && !t.IsFloat() && x.Type.IsTuple() && x.Type.FieldType(0).IsFloat() && isDFPTupleOp(x.Op) => (MFVSRD (Select(0|1) <typ.Float64> x))
 // The memory form of a DPD decimal is its encoding XORed with the
 // encoding of 0E+0 (DPDZero64, DPDZero128Hi): XOR in the FPRs a word
-// that comes from or goes to them, with the mask loaded from rodata.
+// that comes from or goes to them, with the mask held in F30 or F31 on
+// ppc64le and loaded from rodata otherwise.
+(MTVSRD (XOR x (MOVDconst [c]))) && dpdMaskRegs() && (c == 0x2238000000000000 || c == 0x2208000000000000) => (XXLXORMASK <typ.Float64> [c] (MTVSRD x))
+(XOR (MFVSRD x) (MOVDconst [c])) && dpdMaskRegs() && (c == 0x2238000000000000 || c == 0x2208000000000000) => (MFVSRD (XXLXORMASK <typ.Float64> [c] x))
 (MTVSRD (XOR x (MOVDconst [c]))) && (c == 0x2238000000000000 || c == 0x2208000000000000) => (XXLXORF <typ.Float64> (MTVSRD x) (FMOVDconst <typ.Float64> [math.Float64frombits(uint64(c))]))
 (XOR (MFVSRD x) (MOVDconst [c])) && (c == 0x2238000000000000 || c == 0x2208000000000000) => (MFVSRD (XXLXORF <typ.Float64> x (FMOVDconst <typ.Float64> [math.Float64frombits(uint64(c))])))
 (DecimalBitsToFloat ...) => (MTVSRD ...)
