@@ -630,6 +630,13 @@ var genericOps = []opData{
 	// 32; DRN is 0 again after.
 	{name: "DPDQuantizeDRN128", argLength: 2, aux: "Int8"},
 	{name: "DPDQuantizeVarDRN128", argLength: 3},
+	// DPDAdd128, DPDSub128, DPDMul128 or DPDDiv128, as auxint's bits 4:3
+	// select (0 to 3), in the rounding direction FPSCR[DRN] holds for that
+	// one operation: auxint's bits 2:0, or, for DPDArithVarDRN128 (arg1 op
+	// arg2, auxint the operation alone), arg0 shifted left 32. DRN is 0
+	// again after.
+	{name: "DPDArithDRN128", argLength: 2, aux: "Int8"},
+	{name: "DPDArithVarDRN128", argLength: 3, aux: "Int8"},
 	// Whether arg0 is in one of the data classes auxint selects, as the DCM
 	// of DFP Test Data Class (Power ISA v3.1C, Book I, section 5.6.3): 0x20
 	// zero, 0x10 subnormal, 0x08 normal, 0x04 infinity, 0x02 quiet NaN,

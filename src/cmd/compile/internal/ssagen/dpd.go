@@ -413,14 +413,7 @@ func (s *state) dpdRounding(n *ir.CallExpr, args []*ssa.Value, integral bool, fa
 			q = s.newValue2I(ssaop.OpDPDQuantizeDRN128, d128, int64(dpdDRN[d]), xn, yn)
 		}
 	} else {
-		// DRN = dpdDRNTable >> 3d & 7, into FPSCR bits 29:31, which are
-		// bits 34:32 of the doubleword MTFSF reads.
-		u64 := types.Types[types.TUINT64]
-		d := s.newValue1(ssaop.OpZeroExt8to64, u64, mode)
-		sh := s.newValue2(ssaop.OpAdd64, u64, d, s.newValue2(ssaop.OpLsh64x64, u64, d, s.constInt64(u64, 1)))
-		drn := s.newValue2(ssaop.OpAnd64, u64, s.newValue2(ssaop.OpRsh64Ux64, u64, s.constInt64(u64, dpdDRNTable), sh), s.constInt64(u64, 7))
-		drn = s.newValue2(ssaop.OpLsh64x64, u64, drn, s.constInt64(u64, 32))
-		q = s.newValue3(ssaop.OpDPDQuantizeVarDRN128, d128, drn, xn, yn)
+		q = s.newValue3(ssaop.OpDPDQuantizeVarDRN128, d128, s.dpdVarDRN(mode), xn, yn)
 	}
 	u64 := types.Types[types.TUINT64]
 	nanBits := s.constInt64(u64, int64(bid.NaN128Hi)) // combination 11111, in DPD as in BID
@@ -428,6 +421,42 @@ func (s *state) dpdRounding(n *ir.CallExpr, args []*ssa.Value, integral bool, fa
 	return s.ubdEarlyExit(n.Type(), yNotNaN, s.dpdOut128(n.Type(), q), func() *ssa.Value {
 		return s.rtcall(fallback, true, []*types.Type{n.Type()}, args...)[0]
 	})
+}
+
+// dpdVarDRN returns the FPSCR[DRN] of the variable rounding direction
+// mode, as MTFSF reads it: dpdDRNTable >> 3d & 7, into FPSCR bits 29:31,
+// which are bits 34:32 of the doubleword. A direction outside the seven
+// gives 0, RoundTiesToEven, as in the kernel.
+func (s *state) dpdVarDRN(mode *ssa.Value) *ssa.Value {
+	u64 := types.Types[types.TUINT64]
+	d := s.newValue1(ssaop.OpZeroExt8to64, u64, mode)
+	sh := s.newValue2(ssaop.OpAdd64, u64, d, s.newValue2(ssaop.OpLsh64x64, u64, d, s.constInt64(u64, 1)))
+	drn := s.newValue2(ssaop.OpAnd64, u64, s.newValue2(ssaop.OpRsh64Ux64, u64, s.constInt64(u64, dpdDRNTable), sh), s.constInt64(u64, 7))
+	return s.newValue2(ssaop.OpLsh64x64, u64, drn, s.constInt64(u64, 32))
+}
+
+// dpdArithOps are the decimal128 DPD ops of RoundingDirection's Add, Sub,
+// Mul and Quo, in the order DPDArithDRN128's auxint numbers them.
+var dpdArithOps = [...]ssaop.Op{ssaop.OpDPDAdd128, ssaop.OpDPDSub128, ssaop.OpDPDMul128, ssaop.OpDPDDiv128}
+
+// dpdArithDir returns x op y in the rounding direction mode, op indexing
+// dpdArithOps, for decimal128 on the DPD target: the instruction, with
+// FPSCR[DRN] set before and cleared after unless mode is a constant
+// RoundTiesToEven, for which it is the operator's.
+func (s *state) dpdArithDir(t *types.Type, op int, x, y, mode *ssa.Value) *ssa.Value {
+	d128 := types.Types[types.TDECIMAL128]
+	xn, yn := s.dpdIn128(x), s.dpdIn128(y)
+	var r *ssa.Value
+	switch {
+	case mode.Op == ssaop.OpConst8 && dpdDRN[bid.RoundingDirection(mode.AuxInt)] == 0:
+		// RoundTiesToEven, or a direction outside the seven.
+		r = s.newValue2(dpdArithOps[op], d128, xn, yn)
+	case mode.Op == ssaop.OpConst8:
+		r = s.newValue2I(ssaop.OpDPDArithDRN128, d128, int64(op<<3)|int64(dpdDRN[bid.RoundingDirection(mode.AuxInt)]), xn, yn)
+	default:
+		r = s.newValue3I(ssaop.OpDPDArithVarDRN128, d128, int64(op), s.dpdVarDRN(mode), xn, yn)
+	}
+	return s.dpdOut128(t, r)
 }
 
 // The internal/bid functions that read a decimal128's DPD bits

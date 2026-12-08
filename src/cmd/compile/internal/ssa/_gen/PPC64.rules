@@ -361,6 +361,8 @@
 (DPDQuantize128 [m] x y) => (DQUAQ [m] x y)
 (DPDQuantizeDRN128 [m] x y) => (DQUAQDRN [m] x y)
 (DPDQuantizeVarDRN128 r x y) => (DQUAQVarDRN (MTVSRD r) x y)
+(DPDArithDRN128 [m] x y) => (DARITHQDRN [m] x y)
+(DPDArithVarDRN128 [m] r x y) => (DARITHQVarDRN [m] (MTVSRD r) x y)
 (DPDTestDataClass128 [m] x) => (Equal (DTSTDCQ [m] x))
 (DPDTestSign128 [m] x) => (LessThan (DTSTDCQ [m] x))
 (DPDSameQuantum128 x y) => (Equal (DTSTEXQ x y))

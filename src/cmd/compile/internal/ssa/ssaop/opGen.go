@@ -6087,6 +6087,8 @@ const (
 	OpPPC64DQUAQ
 	OpPPC64DQUAQDRN
 	OpPPC64DQUAQVarDRN
+	OpPPC64DARITHQDRN
+	OpPPC64DARITHQVarDRN
 	OpPPC64DTSTDCQ
 	OpPPC64DTSTEXQ
 	OpPPC64DXEXQ
@@ -7290,6 +7292,8 @@ const (
 	OpDPDQuantize128
 	OpDPDQuantizeDRN128
 	OpDPDQuantizeVarDRN128
+	OpDPDArithDRN128
+	OpDPDArithVarDRN128
 	OpDPDTestDataClass128
 	OpDPDSameQuantum128
 	OpDPDTestSign128
@@ -101791,6 +101795,37 @@ var OpcodeTable = [...]OpInfo{
 		},
 	},
 	{
+		Name:        "DARITHQDRN",
+		AuxType:     AuxTypeInt8,
+		ArgLen:      2,
+		unsafePoint: true,
+		Reg: RegInfo{
+			Inputs: []InputInfo{
+				{0, RegMask{V1: 0, V2: 562941363486720}}, // P0 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11 P12 P13 P14 P15
+				{1, RegMask{V1: 0, V2: 562941363486720}}, // P0 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11 P12 P13 P14 P15
+			},
+			Outputs: []OutputInfo{
+				{0, RegMask{V1: 0, V2: 562941363486720}}, // P0 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11 P12 P13 P14 P15
+			},
+		},
+	},
+	{
+		Name:        "DARITHQVarDRN",
+		AuxType:     AuxTypeInt8,
+		ArgLen:      3,
+		unsafePoint: true,
+		Reg: RegInfo{
+			Inputs: []InputInfo{
+				{1, RegMask{V1: 0, V2: 562941363486720}},      // P0 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11 P12 P13 P14 P15
+				{2, RegMask{V1: 0, V2: 562941363486720}},      // P0 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11 P12 P13 P14 P15
+				{0, RegMask{V1: 18446744069414584320, V2: 0}}, // F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15 F16 F17 F18 F19 F20 F21 F22 F23 F24 F25 F26 F27 F28 F29 F30 F31
+			},
+			Outputs: []OutputInfo{
+				{0, RegMask{V1: 0, V2: 562941363486720}}, // P0 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11 P12 P13 P14 P15
+			},
+		},
+	},
+	{
 		Name:    "DTSTDCQ",
 		AuxType: AuxTypeInt8,
 		ArgLen:  1,
@@ -115983,6 +116018,18 @@ var OpcodeTable = [...]OpInfo{
 	},
 	{
 		Name:    "DPDQuantizeVarDRN128",
+		ArgLen:  3,
+		Generic: true,
+	},
+	{
+		Name:    "DPDArithDRN128",
+		AuxType: AuxTypeInt8,
+		ArgLen:  2,
+		Generic: true,
+	},
+	{
+		Name:    "DPDArithVarDRN128",
+		AuxType: AuxTypeInt8,
 		ArgLen:  3,
 		Generic: true,
 	},

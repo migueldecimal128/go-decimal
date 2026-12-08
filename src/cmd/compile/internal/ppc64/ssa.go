@@ -934,7 +934,7 @@ func ssaGenValue(s *ssagen.State, v *ssa.Value) {
 	case ssaop.OpPPC64DADDQ, ssaop.OpPPC64DSUBQ, ssaop.OpPPC64DMULQ, ssaop.OpPPC64DDIVQ,
 		ssaop.OpPPC64DCMPUQ, ssaop.OpPPC64DCTQPQ, ssaop.OpPPC64DCFFIXQ, ssaop.OpPPC64DRDPQ,
 		ssaop.OpPPC64DCTFIXQ, ssaop.OpPPC64DRINTNQ, ssaop.OpPPC64DQUAQ, ssaop.OpPPC64DQUAQDRN,
-		ssaop.OpPPC64DQUAQVarDRN, ssaop.OpPPC64DTSTDCQ, ssaop.OpPPC64DTSTEXQ, ssaop.OpPPC64DXEXQ,
+		ssaop.OpPPC64DQUAQVarDRN, ssaop.OpPPC64DARITHQDRN, ssaop.OpPPC64DARITHQVarDRN, ssaop.OpPPC64DTSTDCQ, ssaop.OpPPC64DTSTEXQ, ssaop.OpPPC64DXEXQ,
 		ssaop.OpPPC64DIEXQ, ssaop.OpPPC64DRRNDQ, ssaop.OpPPC64DDEDPDQ:
 		dfp128(s, v)
 
@@ -2365,6 +2365,21 @@ func dfp128(s *ssagen.State, v *ssa.Value) {
 		return even
 	}
 	reg := func(r int16) obj.Addr { return obj.Addr{Type: obj.TYPE_REG, Reg: r} }
+	// mtfsfi sets FPSCR[DRN] to u, and mtfsf to bits 34:32 of the FPR a:
+	// DRN is FPSCR field 7 of the upper word (W=1), whose reserved bit 28
+	// is written 0.
+	mtfsfi := func(u int64) {
+		p := s.Prog(ppc64.AMTFSFI)
+		p.From = obj.Addr{Type: obj.TYPE_CONST, Offset: u}
+		p.AddRestSourceConst(1) // W
+		p.To = obj.Addr{Type: obj.TYPE_CONST, Offset: 7}
+	}
+	mtfsf := func(a *ssa.Value) {
+		p := s.Prog(ppc64.AMTFSF)
+		p.From = reg(a.Reg())
+		p.AddRestSourceArgs([]obj.Addr{{Type: obj.TYPE_CONST, Offset: 0}, {Type: obj.TYPE_CONST, Offset: 1}}) // L, W
+		p.To = obj.Addr{Type: obj.TYPE_CONST, Offset: 1}                                                      // FLM: field 7
+	}
 	switch v.Op {
 	case ssaop.OpPPC64DADDQ, ssaop.OpPPC64DSUBQ, ssaop.OpPPC64DMULQ, ssaop.OpPPC64DDIVQ:
 		// FRT = FRA op FRB: arg0 op arg1.
@@ -2423,24 +2438,14 @@ func dfp128(s *ssagen.State, v *ssa.Value) {
 	case ssaop.OpPPC64DQUAQ, ssaop.OpPPC64DQUAQDRN, ssaop.OpPPC64DQUAQVarDRN:
 		// FRT = DQUAQ FRA (the exponent's source), FRB (the value), RMC.
 		// With DRN, RMC is 0b11 and FPSCR[DRN] is set before and cleared
-		// after: DRN is FPSCR field 7 of the upper word (W=1), whose
-		// reserved bit 28 is written 0.
-		mtfsfi := func(u int64) {
-			p := s.Prog(ppc64.AMTFSFI)
-			p.From = obj.Addr{Type: obj.TYPE_CONST, Offset: u}
-			p.AddRestSourceConst(1) // W
-			p.To = obj.Addr{Type: obj.TYPE_CONST, Offset: 7}
-		}
+		// after.
 		args, rmc := v.Args, v.AuxInt&3
 		switch v.Op {
 		case ssaop.OpPPC64DQUAQDRN:
 			mtfsfi(v.AuxInt & 7)
 			rmc = 3
 		case ssaop.OpPPC64DQUAQVarDRN:
-			p := s.Prog(ppc64.AMTFSF)
-			p.From = reg(args[0].Reg())
-			p.AddRestSourceArgs([]obj.Addr{{Type: obj.TYPE_CONST, Offset: 0}, {Type: obj.TYPE_CONST, Offset: 1}}) // L, W
-			p.To = obj.Addr{Type: obj.TYPE_CONST, Offset: 1}                                                      // FLM: field 7
+			mtfsf(args[0])
 			args, rmc = args[1:], 3
 		}
 		p := s.Prog(ppc64.ADQUAQ)
@@ -2451,6 +2456,21 @@ func dfp128(s *ssagen.State, v *ssa.Value) {
 		if v.Op != ssaop.OpPPC64DQUAQ {
 			mtfsfi(0)
 		}
+	case ssaop.OpPPC64DARITHQDRN, ssaop.OpPPC64DARITHQVarDRN:
+		// FPSCR[DRN] set, FRT = FRA op FRB (arg0 op arg1, as for DADDQ),
+		// FPSCR[DRN] cleared.
+		args, arith := v.Args, v.AuxInt>>3&3
+		if v.Op == ssaop.OpPPC64DARITHQDRN {
+			mtfsfi(v.AuxInt & 7)
+		} else {
+			mtfsf(args[0])
+			args, arith = args[1:], v.AuxInt&3
+		}
+		p := s.Prog([...]obj.As{ppc64.ADADDQ, ppc64.ADSUBQ, ppc64.ADMULQ, ppc64.ADDIVQ}[arith])
+		p.From = reg(pair(args[1]))
+		p.Reg = pair(args[0])
+		p.To = reg(pair(v))
+		mtfsfi(0)
 	default:
 		v.Fatalf("dfp128: unexpected op %v", v.Op)
 	}

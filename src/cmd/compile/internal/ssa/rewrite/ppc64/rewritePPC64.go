@@ -210,6 +210,10 @@ func RewriteValue(v *ssa.Value) bool {
 		return rewriteValue_OpDPDAdd128(v)
 	case ssaop.OpDPDAdd64:
 		return rewriteValue_OpDPDAdd64(v)
+	case ssaop.OpDPDArithDRN128:
+		return rewriteValue_OpDPDArithDRN128(v)
+	case ssaop.OpDPDArithVarDRN128:
+		return rewriteValue_OpDPDArithVarDRN128(v)
 	case ssaop.OpDPDCopysignWord:
 		return rewriteValue_OpDPDCopysignWord(v)
 	case ssaop.OpDPDDiv128:
@@ -1970,6 +1974,42 @@ func rewriteValue_OpDPDAdd64(v *ssa.Value) bool {
 		v2.AddArg(y)
 		v0.AddArg2(v1, v2)
 		v.AddArg(v0)
+		return true
+	}
+}
+func rewriteValue_OpDPDArithDRN128(v *ssa.Value) bool {
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	// match: (DPDArithDRN128 [m] x y)
+	// result: (DARITHQDRN [m] x y)
+	for {
+		m := ssa.AuxIntToInt8(v.AuxInt)
+		x := v_0
+		y := v_1
+		v.Reset(ssaop.OpPPC64DARITHQDRN)
+		v.AuxInt = ssa.Int8ToAuxInt(m)
+		v.AddArg2(x, y)
+		return true
+	}
+}
+func rewriteValue_OpDPDArithVarDRN128(v *ssa.Value) bool {
+	v_2 := v.Args[2]
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	b := v.Block
+	typ := &b.Func.Config.Types
+	// match: (DPDArithVarDRN128 [m] r x y)
+	// result: (DARITHQVarDRN [m] (MTVSRD r) x y)
+	for {
+		m := ssa.AuxIntToInt8(v.AuxInt)
+		r := v_0
+		x := v_1
+		y := v_2
+		v.Reset(ssaop.OpPPC64DARITHQVarDRN)
+		v.AuxInt = ssa.Int8ToAuxInt(m)
+		v0 := b.NewValue0(v.Pos, ssaop.OpPPC64MTVSRD, typ.Float64)
+		v0.AddArg(r)
+		v.AddArg3(v0, x, y)
 		return true
 	}
 }

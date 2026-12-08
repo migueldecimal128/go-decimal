@@ -543,6 +543,13 @@ func init() {
 		// restores only FPSCR's low word, so the ops are unsafe points.
 		{name: "DQUAQDRN", argLength: 2, reg: dfpPPP, aux: "Int8", unsafePoint: true},
 		{name: "DQUAQVarDRN", argLength: 3, reg: dfpFPPP, unsafePoint: true},
+		// DADDQ, DSUBQ, DMULQ or DDIVQ, as auxint's bits 4:3 select, in the
+		// direction FPSCR[DRN] holds for that one instruction: auxint's bits
+		// 2:0, or arg0's bits 34:32 (DARITHQVarDRN, whose operands are arg1
+		// and arg2). DRN is set and then cleared, as for DQUAQDRN, and the ops
+		// are unsafe points for the same reason.
+		{name: "DARITHQDRN", argLength: 2, reg: dfpPPP, aux: "Int8", unsafePoint: true},
+		{name: "DARITHQVarDRN", argLength: 3, reg: dfpFPPP, aux: "Int8", unsafePoint: true},
 		{name: "DTSTDCQ", argLength: 1, reg: dfpPcr, asm: "DTSTDCQ", aux: "Int8", typ: "Flags"}, // test arg0 for the data classes in auxint (DCM); EQ on a match, LT if negative
 		{name: "DTSTEXQ", argLength: 2, reg: dfpPPcr, asm: "DTSTEXQ", typ: "Flags"},             // compare the exponents of arg0 and arg1; EQ if the same quantum
 		{name: "DXEXQ", argLength: 1, reg: dfpPF, asm: "DXEXQ", typ: "Float64"},                 // the biased exponent of arg0, or a negative code for an infinity or a NaN, as an int64

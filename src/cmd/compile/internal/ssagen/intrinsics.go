@@ -218,6 +218,15 @@ func initIntrinsics(cfg *intrinsicBuildConfig) {
 			fallback := base.PkgLinksym("internal/decimal", "quantize128", s.f.ABIDefault.Which())
 			return s.dpdRounding(n, []*ssa.Value{args[2], args[3], args[0]}, false, fallback)
 		}, sys.ArchPPC64LE)
+	// RoundingDirection's Add, Sub, Mul and Quo on decimal128 are the
+	// operators' instructions with FPSCR[DRN] set to the receiver's
+	// direction: (rd, dict, x, y) again.
+	for op, name := range []string{"Add", "Sub", "Mul", "Quo"} {
+		add("math/decimal", "RoundingDirection."+name+"[go.shape.decimal128]",
+			func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
+				return s.dpdArithDir(n.Type(), op, args[2], args[3], args[0])
+			}, sys.ArchPPC64LE)
+	}
 
 	// On the DPD target, the class predicates, sameQuantum and the finite
 	// quantum of internal/bid's DPD functions are DFP instructions (see

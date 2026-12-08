@@ -378,6 +378,39 @@ func QuantizeVarDirection128(x decimal128, d decimal.RoundingDirection) decimal1
 	return d.Quantize(x, 0.01)
 }
 
+// On linux/ppc64le, RoundingDirection's Add, Sub, Mul and Quo on decimal128
+// are the operators' instructions between setting FPSCR[DRN] to the
+// direction and clearing it, or, in RoundTiesToEven, the operators' code.
+func AddTowardPositive128(x, y decimal128) decimal128 {
+	// ppc64le:"MTFSFI [$]2, [$]1, [$]7" "DADDQ F[0-9]*[02468], F[0-9]*[02468], F[0-9]*[02468]" "MTFSFI [$]0, [$]1, [$]7" -"CALL"
+	return decimal.RoundTowardPositive.Add(x, y)
+}
+
+func SubTowardNegative128(x, y decimal128) decimal128 {
+	// ppc64le:"MTFSFI [$]3, [$]1, [$]7" "DSUBQ F[0-9]*[02468], F[0-9]*[02468], F[0-9]*[02468]" "MTFSFI [$]0, [$]1, [$]7" -"CALL"
+	return decimal.RoundTowardNegative.Sub(x, y)
+}
+
+func Mul05Up128(x, y decimal128) decimal128 {
+	// ppc64le:"MTFSFI [$]7, [$]1, [$]7" "DMULQ F[0-9]*[02468], F[0-9]*[02468], F[0-9]*[02468]" "MTFSFI [$]0, [$]1, [$]7" -"CALL"
+	return decimal.Round05Up.Mul(x, y)
+}
+
+func QuoTiesToAway128(x, y decimal128) decimal128 {
+	// ppc64le:"MTFSFI [$]4, [$]1, [$]7" "DDIVQ F[0-9]*[02468], F[0-9]*[02468], F[0-9]*[02468]" "MTFSFI [$]0, [$]1, [$]7" -"CALL"
+	return decimal.RoundTiesToAway.Quo(x, y)
+}
+
+func AddTiesToEven128(x, y decimal128) decimal128 {
+	// ppc64le:"DADDQ F[0-9]*[02468], F[0-9]*[02468], F[0-9]*[02468]" -"MTFSF" -"CALL"
+	return decimal.RoundTiesToEven.Add(x, y)
+}
+
+func AddVarDirection128(x, y decimal128, d decimal.RoundingDirection) decimal128 {
+	// ppc64le:"MTFSF F[0-9]+, [$]0, [$]1, [$]1" "DADDQ F[0-9]*[02468], F[0-9]*[02468], F[0-9]*[02468]" "MTFSFI [$]0, [$]1, [$]7" -"CALL"
+	return d.Add(x, y)
+}
+
 // On linux/ppc64le the sign operations on a decimal128 are the
 // Floating-Point Move instructions on its high word.
 func Abs128(x decimal128) decimal128 {
