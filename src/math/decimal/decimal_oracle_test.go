@@ -255,17 +255,17 @@ func widthTable() []*dwidth {
 		ksame:  bid.SameQuantum128,
 		krti:   bid.RoundToIntegral128,
 		quants: map[string]func(x, y bid.Uint128) bid.Uint128{
-			"TiesToEven":   func(x, y bid.Uint128) bid.Uint128 { return b(decimal.Quantize(d(x), d(y), decimal.RoundTiesToEven)) },
-			"TiesToAway":   func(x, y bid.Uint128) bid.Uint128 { return b(decimal.Quantize(d(x), d(y), decimal.RoundTiesToAway)) },
-			"TowardZero":   func(x, y bid.Uint128) bid.Uint128 { return b(decimal.Quantize(d(x), d(y), decimal.RoundTowardZero)) },
-			"AwayFromZero": func(x, y bid.Uint128) bid.Uint128 { return b(decimal.Quantize(d(x), d(y), decimal.RoundAwayFromZero)) },
+			"TiesToEven":   func(x, y bid.Uint128) bid.Uint128 { return b(decimal.RoundTiesToEven.Quantize(d(x), d(y))) },
+			"TiesToAway":   func(x, y bid.Uint128) bid.Uint128 { return b(decimal.RoundTiesToAway.Quantize(d(x), d(y))) },
+			"TowardZero":   func(x, y bid.Uint128) bid.Uint128 { return b(decimal.RoundTowardZero.Quantize(d(x), d(y))) },
+			"AwayFromZero": func(x, y bid.Uint128) bid.Uint128 { return b(decimal.RoundAwayFromZero.Quantize(d(x), d(y))) },
 			"TowardNegative": func(x, y bid.Uint128) bid.Uint128 {
-				return b(decimal.Quantize(d(x), d(y), decimal.RoundTowardNegative))
+				return b(decimal.RoundTowardNegative.Quantize(d(x), d(y)))
 			},
 			"TowardPositive": func(x, y bid.Uint128) bid.Uint128 {
-				return b(decimal.Quantize(d(x), d(y), decimal.RoundTowardPositive))
+				return b(decimal.RoundTowardPositive.Quantize(d(x), d(y)))
 			},
-			"05Up":           func(x, y bid.Uint128) bid.Uint128 { return b(decimal.Quantize(d(x), d(y), decimal.Round05Up)) },
+			"05Up":           func(x, y bid.Uint128) bid.Uint128 { return b(decimal.Round05Up.Quantize(d(x), d(y))) },
 			"var TiesToAway": func(x, y bid.Uint128) bid.Uint128 { return b(quantizeVar(d(x), d(y), decimal.RoundTiesToAway)) },
 		},
 		kquantMode: bid.Quantize128,
@@ -352,7 +352,7 @@ var quantVarDir = map[string]decimal.RoundingDirection{
 //
 //go:noinline
 func quantizeVar(x, y decimal128, rd decimal.RoundingDirection) decimal128 {
-	return decimal.Quantize(x, y, rd)
+	return rd.Quantize(x, y)
 }
 
 var rtiModeOf = map[string]bid.RoundingDirection{

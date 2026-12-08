@@ -392,32 +392,32 @@ func RoundToEven128(x decimal128) decimal128 {
 func QuantizeCents128(x decimal128) decimal128 {
 	// ppc64le:"DQUAQ F[0-9]*[02468], F[0-9]*[02468], [$]2, F[0-9]*[02468]" -"CALL" -"BNE"
 	// s390x:"QAXTR [$]12," -"SRNMT" -"CALL"
-	return decimal.Quantize(x, 0.01, decimal.RoundTiesToAway)
+	return decimal.RoundTiesToAway.Quantize(x, 0.01)
 }
 
 func QuantizeTowardZero128(x, y decimal128) decimal128 {
 	// A NaN y takes x's NaN when both are quiet or both signaling, inline.
 	// ppc64le:"DQUAQ F[0-9]*[02468], F[0-9]*[02468], [$]1, F[0-9]*[02468]" "ISEL" -"CALL"
 	// s390x:"QAXTR [$]9," -"SRNMT" -"CALL"
-	return decimal.Quantize(x, y, decimal.RoundTowardZero)
+	return decimal.RoundTowardZero.Quantize(x, y)
 }
 
 func QuantizeCeiling128(x decimal128) decimal128 {
 	// ppc64le:"MTFSFI [$]2, [$]1, [$]7" "DQUAQ F[0-9]*[02468], F[0-9]*[02468], [$]3, F[0-9]*[02468]" "MTFSFI [$]0, [$]1, [$]7" -"CALL"
 	// s390x:"QAXTR [$]10," -"SRNMT" -"CALL"
-	return decimal.Quantize(x, 0.01, decimal.RoundTowardPositive)
+	return decimal.RoundTowardPositive.Quantize(x, 0.01)
 }
 
 func Quantize05Up128(x decimal128) decimal128 {
 	// ppc64le:"MTFSFI [$]7, [$]1, [$]7" "DQUAQ F[0-9]*[02468], F[0-9]*[02468], [$]3, F[0-9]*[02468]" -"CALL"
 	// s390x:"QAXTR [$]15," -"SRNMT" -"CALL"
-	return decimal.Quantize(x, 0.01, decimal.Round05Up)
+	return decimal.Round05Up.Quantize(x, 0.01)
 }
 
 func QuantizeVarDirection128(x decimal128, d decimal.RoundingDirection) decimal128 {
 	// ppc64le:"MTFSF F[0-9]+, [$]0, [$]1, [$]1" "DQUAQ F[0-9]*[02468], F[0-9]*[02468], [$]3, F[0-9]*[02468]" "MTFSFI [$]0, [$]1, [$]7" -"CALL"
 	// s390x:"SRNMT [(]R[0-9]+[)]" "QAXTR [$]0," "SRNMT [$]0" -"CALL"
-	return decimal.Quantize(x, 0.01, d)
+	return d.Quantize(x, 0.01)
 }
 
 // A constant direction that reaches Quantize through an inlined function,
@@ -427,7 +427,7 @@ func quantizeChecked(x, y decimal128, d decimal.RoundingDirection) decimal128 {
 	if y != y {
 		return y
 	}
-	return decimal.Quantize(x, y, d)
+	return d.Quantize(x, y)
 }
 
 func QuantizeInlinedDirection128(x, y decimal128) decimal128 {
