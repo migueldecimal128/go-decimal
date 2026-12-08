@@ -196,16 +196,16 @@ func initIntrinsics(cfg *intrinsicBuildConfig) {
 				})
 		}
 	}
-	// Quantize likewise, in the caller's rounding direction, which
-	// math/decimal's RoundingDirection and the kernel's share. A constant
-	// RoundTiesToEven lets a UBD target call the kernel's ties-to-even
-	// entry, which takes no direction.
+	// RoundingDirection.Quantize likewise, in the receiver's rounding
+	// direction, which math/decimal's RoundingDirection and the kernel's
+	// share. A constant RoundTiesToEven lets a UBD target call the kernel's
+	// RoundTiesToEven entry, which takes no direction.
 	for _, width := range []string{"64", "128"} {
-		addUBD("math/decimal", "Quantize[go.shape.decimal"+width+"]",
+		addUBD("math/decimal", "RoundingDirection.Quantize[go.shape.decimal"+width+"]",
 			func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
-				// The dictionary, then x, y and the direction, all evaluated.
+				// The receiver, the dictionary, then x and y, all evaluated.
 				fallback := base.PkgLinksym("internal/decimal", "quantize"+width, s.f.ABIDefault.Which())
-				return s.bidRounding(n, []*ssa.Value{args[1], args[2], args[3]}, false, fallback)
+				return s.bidRounding(n, []*ssa.Value{args[2], args[3], args[0]}, false, fallback)
 			})
 	}
 
