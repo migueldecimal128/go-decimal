@@ -211,10 +211,12 @@ func initIntrinsics(cfg *intrinsicBuildConfig) {
 				return s.dpdRounding(n, []*ssa.Value{args[1], mode}, true, fallback)
 			}, sys.ArchPPC64LE)
 	}
-	add("math/decimal", "Quantize[go.shape.decimal128]",
+	// The shape call of the method has the receiver, the direction, first
+	// and the dictionary second: (rd, dict, x, y).
+	add("math/decimal", "RoundingDirection.Quantize[go.shape.decimal128]",
 		func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
 			fallback := base.PkgLinksym("internal/decimal", "quantize128", s.f.ABIDefault.Which())
-			return s.dpdRounding(n, []*ssa.Value{args[1], args[2], args[3]}, false, fallback)
+			return s.dpdRounding(n, []*ssa.Value{args[2], args[3], args[0]}, false, fallback)
 		}, sys.ArchPPC64LE)
 
 	// On the DPD target, the class predicates, sameQuantum and the finite

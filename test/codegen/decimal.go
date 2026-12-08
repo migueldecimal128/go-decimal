@@ -355,27 +355,27 @@ func RoundToEven128(x decimal128) decimal128 {
 
 func QuantizeCents128(x decimal128) decimal128 {
 	// ppc64le:"DQUAQ F[0-9]*[02468], F[0-9]*[02468], [$]2, F[0-9]*[02468]" -"CALL" -"BNE"
-	return decimal.Quantize(x, 0.01, decimal.RoundTiesToAway)
+	return decimal.RoundTiesToAway.Quantize(x, 0.01)
 }
 
 func QuantizeTowardZero128(x, y decimal128) decimal128 {
 	// ppc64le:"DQUAQ F[0-9]*[02468], F[0-9]*[02468], [$]1, F[0-9]*[02468]" "CALL internal/decimal.quantize128"
-	return decimal.Quantize(x, y, decimal.RoundTowardZero)
+	return decimal.RoundTowardZero.Quantize(x, y)
 }
 
 func QuantizeCeiling128(x decimal128) decimal128 {
 	// ppc64le:"MTFSFI [$]2, [$]1, [$]7" "DQUAQ F[0-9]*[02468], F[0-9]*[02468], [$]3, F[0-9]*[02468]" "MTFSFI [$]0, [$]1, [$]7" -"CALL"
-	return decimal.Quantize(x, 0.01, decimal.RoundTowardPositive)
+	return decimal.RoundTowardPositive.Quantize(x, 0.01)
 }
 
 func Quantize05Up128(x decimal128) decimal128 {
 	// ppc64le:"MTFSFI [$]7, [$]1, [$]7" "DQUAQ F[0-9]*[02468], F[0-9]*[02468], [$]3, F[0-9]*[02468]" -"CALL"
-	return decimal.Quantize(x, 0.01, decimal.Round05Up)
+	return decimal.Round05Up.Quantize(x, 0.01)
 }
 
 func QuantizeVarDirection128(x decimal128, d decimal.RoundingDirection) decimal128 {
 	// ppc64le:"MTFSF F[0-9]+, [$]0, [$]1, [$]1" "DQUAQ F[0-9]*[02468], F[0-9]*[02468], [$]3, F[0-9]*[02468]" "MTFSFI [$]0, [$]1, [$]7" -"CALL"
-	return decimal.Quantize(x, 0.01, d)
+	return d.Quantize(x, 0.01)
 }
 
 // On linux/ppc64le the sign operations on a decimal128 are the
