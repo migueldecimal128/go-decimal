@@ -133,3 +133,11 @@ pkg math/decimal, method (IEEE754Class) String() string #19787
 pkg math/decimal, type IEEE754Class int #19787
 pkg math/decimal, func IsCanonicalBID128(uint64, uint64) bool #19787
 pkg math/decimal, func IsCanonicalDPD128(uint64, uint64) bool #19787
+pkg math/decimal, method (*ParseError) Error() string #19787
+pkg math/decimal, method (*ParseError) Unwrap() error #19787
+pkg math/decimal, method (RoundingDirection) ParseDecimal(string, int) (decimal128, error) #19787
+pkg math/decimal, type ParseError struct #19787
+pkg math/decimal, type ParseError struct, Err error #19787
+pkg math/decimal, type ParseError struct, Num string #19787
+pkg math/decimal, var ErrRange error #19787
+pkg math/decimal, var ErrSyntax error #19787

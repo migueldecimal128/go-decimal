@@ -341,6 +341,88 @@ func Remainder[D Decimal](x, y D) D { return impl.Remainder[D](x, y) }
 // FMA returns x * y + z, computed with only one rounding.
 func FMA[D Decimal](x, y, z D) D { return impl.FMA[D](x, y, z) }
 
+// ParseDecimal is [strconv.ParseDecimal] rounded in direction rd, for
+// decimal numerals: it converts s to a value of the format of bitSize, 64
+// for decimal64 or 128 for decimal128 (any other bitSize is taken as 128),
+// with the result's type decimal128 whatever the bitSize. A numeral that
+// must be rounded is rounded once, in rd, from the exact value it denotes
+// (IEEE 754-2019 clause 5.12.2, with the direction the receiver);
+// otherwise its value, sign and quantum are kept, as by
+// strconv.ParseDecimal. RoundTiesToEven.ParseDecimal(s, bitSize) is
+// strconv.ParseDecimal(s, bitSize) for every s that is not hexadecimal,
+// except for the type of its error.
+//
+// s is a decimal numeral in the syntax of Go's floating-point literals,
+// underscores included, or one of the words "Inf", "Infinity" and "NaN",
+// each with an optional sign and matched ignoring case. "sNaN" and NaN
+// payloads are not accepted, and the sign of a NaN is not kept. Unlike
+// strconv.ParseDecimal it does not accept hexadecimal numerals, which
+// IEEE 754-2019 defines for binary formats only (clause 5.12.3).
+//
+// The errors it returns have concrete type [*ParseError]. If s is not
+// well-formed, the result is zero and the error's Err is [ErrSyntax]. If
+// s rounds to a magnitude beyond the largest finite value of the format,
+// the result is the infinity or the largest finite value that rd selects
+// (clause 7.4) and Err is [ErrRange]: RoundTowardZero.ParseDecimal("1e385",
+// 64) is the largest finite decimal64. A value too small for the format is
+// not an error: it rounds to a subnormal value or to zero.
+func (rd RoundingDirection) ParseDecimal(s string, bitSize int) (decimal128, error) {
+	d, syntax, overflow := impl.ParseDir(s, bitSize, impl.RoundingDirection(rd))
+	switch {
+	case syntax:
+		return 0, &ParseError{Num: s, Err: ErrSyntax}
+	case overflow:
+		return d, &ParseError{Num: s, Err: ErrRange}
+	}
+	return d, nil
+}
+
+// A ParseError records a failed conversion by
+// [RoundingDirection.ParseDecimal], as a [strconv.NumError] does for
+// strconv.ParseDecimal.
+type ParseError struct {
+	Num string // the input
+	Err error  // the reason the conversion failed: ErrSyntax or ErrRange
+}
+
+func (e *ParseError) Error() string {
+	return "decimal.RoundingDirection.ParseDecimal: parsing " + quote(e.Num) + ": " + e.Err.Error()
+}
+
+func (e *ParseError) Unwrap() error { return e.Err }
+
+// ErrSyntax indicates that a value does not have the right syntax for the
+// target type, and ErrRange that it is out of range, as [strconv.ErrSyntax]
+// and [strconv.ErrRange] do.
+var (
+	ErrSyntax error = parseErr("invalid syntax")
+	ErrRange  error = parseErr("value out of range")
+)
+
+type parseErr string
+
+func (e parseErr) Error() string { return string(e) }
+
+// quote returns s in double quotes, with a quote, a backslash and every
+// byte outside printable ASCII escaped; the package does not import
+// strconv.
+func quote(s string) string {
+	const hex = "0123456789abcdef"
+	b := make([]byte, 0, len(s)+2)
+	b = append(b, '"')
+	for i := 0; i < len(s); i++ {
+		switch c := s[i]; {
+		case c == '"' || c == '\\':
+			b = append(b, '\\', c)
+		case c < ' ' || c > '~':
+			b = append(b, '\\', 'x', hex[c>>4], hex[c&15])
+		default:
+			b = append(b, c)
+		}
+	}
+	return string(append(b, '"'))
+}
+
 // Quantize returns x rounded in direction rd to the quantum of y: the result
 // has the exponent of y and, of the values with that exponent, the one rd
 // selects for x. Quantize(x, 0.01, RoundTiesToEven) rounds x to the cent,
