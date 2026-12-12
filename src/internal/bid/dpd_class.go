@@ -334,6 +334,9 @@ const maxBiasedExp128 = MaxExp128 + Bias128
 // or subnormal.
 func DPDIsNonzeroFinite128(x Uint128) bool { return !dpdIsSpecial128(x.Hi) && !DPDIsZero128(x) }
 
+// DPDBiasedExp128 is dpdBiasedExp128, for internal/decimal's Iquantum.
+func DPDBiasedExp128(x Uint128) int { return dpdBiasedExp128(x) }
+
 // dpdBiasedExp128 returns what DFP Extract Biased Exponent Quad gives for
 // x: the biased exponent of a finite x, -1 for an infinity, -2 for a quiet
 // NaN and -3 for a signaling NaN (Power ISA v3.1C, Book I, section 5.6.6).

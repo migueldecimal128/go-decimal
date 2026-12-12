@@ -425,6 +425,17 @@ func SameQuantum[D Decimal](x, y D) bool { return impl.SameQuantum[D](x, y) }
 //	Quantum(NaN) = NaN, with the payload of the NaN operand
 func Quantum[D Decimal](x D) D { return impl.Quantum[D](x) }
 
+// Iquantum returns the exponent of x as an integer: the e of Quantum(x),
+// 1 × 10^e, and so Ilogb(Quantum(x)) for every finite x, zero included, as
+// Ilogb is Logb as an integer. Iquantum(1.50) is -2, Iquantum(-5E+3) is 3
+// and Iquantum(0.00) is -2.
+//
+// Special cases are:
+//
+//	Iquantum(±Inf) = MaxInt32
+//	Iquantum(NaN) = MaxInt32
+func Iquantum[D Decimal](x D) int { return impl.Iquantum[D](x) }
+
 // Reduce returns x with its trailing zeros removed: the value of x with the
 // largest exponent at which it is representable. Reduce(1.50) is 1.5, and
 // Reduce of any zero is a zero with exponent 0 and the sign of x.

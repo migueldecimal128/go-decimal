@@ -678,6 +678,7 @@ func benchRowList() benchRows {
 	rs.add("DPDTotalOrderMag", "128", "mixed", "DPDTotalOrderMag128", func(b *testing.B) { loop2(b, dpd128, dpd128, bid.DPDTotalOrderMag128) })
 	rs.add("DPDQuantum", "128", "mixed", "DPDQuantum128", func(b *testing.B) { loop1(b, dpd128, bid.DPDQuantum128) })
 	rs.add("DPDIsNonzeroFinite", "128", "mixed", "DPDIsNonzeroFinite128", func(b *testing.B) { loop1(b, dpd128, bid.DPDIsNonzeroFinite128) })
+	rs.add("DPDBiasedExp", "128", "mixed", "DPDBiasedExp128", func(b *testing.B) { loop1(b, dpd128, bid.DPDBiasedExp128) })
 	rs.add("DPDLogb", "128", "mixed", "DPDLogb128", func(b *testing.B) { loop1(b, dpdNonzero128, bid.DPDLogb128) })
 	rs.add("DPDAbsWord", "128", "mixed", "DPDAbsWord", func(b *testing.B) {
 		loop1(b, dpd128, func(x bid.Uint128) uint64 { return bid.DPDAbsWord(x.Hi) })

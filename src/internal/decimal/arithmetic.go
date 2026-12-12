@@ -480,6 +480,37 @@ func Quantum[D Decimal](x D) D {
 	return D(quantum128(decimal128(x)))
 }
 
+func Iquantum[D Decimal](x D) int {
+	if is64(x) {
+		return iquantum64(decimal64(x))
+	}
+	return iquantum128(decimal128(x))
+}
+
+func iquantum64(x decimal64) int {
+	if kind, _, _, exp := bid.Unpack64(BID64bits(x)); kind == bid.KindFinite {
+		return exp
+	}
+	return ilogbInfNaN
+}
+
+// iquantum128 reads the exponent field: on a DPD target DFP Extract Biased
+// Exponent Quad, negative for an infinity or a NaN, and on UBD the high
+// word's top 14 bits, after the special tag.
+func iquantum128(x decimal128) int {
+	if bid.NativeDPD {
+		if e := bid.DPDBiasedExp128(dpdWords(x)); e >= 0 {
+			return e - bid.Bias128
+		}
+		return ilogbInfNaN
+	}
+	u := ubdWords(x)
+	if !bid.UBDIsFinite128(u) {
+		return ilogbInfNaN
+	}
+	return int(int64(u.Hi) >> bid.UBDExpShift)
+}
+
 func quantum64(x decimal64) decimal64 { return BID64frombits(bid.Quantum64(BID64bits(x))) }
 func quantum128(x decimal128) decimal128 {
 	if bid.NativeDPD {

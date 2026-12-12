@@ -1145,6 +1145,42 @@ func TestNextafter(t *testing.T) {
 	}
 }
 
+// TestIquantum checks Iquantum against its definition, Ilogb(Quantum(x)),
+// for zeros and coefficients of every length at exponents across the
+// range, and its special cases, in both formats.
+func TestIquantum(t *testing.T) {
+	testIquantum[decimal64](t, 16, -398, 369)
+	testIquantum[decimal128](t, 34, -6176, 6111)
+}
+
+func testIquantum[D decimal.Decimal](t *testing.T, p, minExp, maxExp int) {
+	c := D(0)
+	for k := 0; k <= p; k++ {
+		if k > 0 {
+			c = c*10 + D(k%9+1) // k digits
+		}
+		for e := minExp; e <= maxExp; e += 7 {
+			for _, x := range []D{decimal.Ldexp(c, e), -decimal.Ldexp(c, e)} {
+				want := decimal.Ilogb(decimal.Quantum(x))
+				if want != e {
+					t.Fatalf("%T Ilogb(Quantum(%v)) = %d, want %d", x, x, want, e)
+				}
+				if got := decimal.Iquantum(x); got != want {
+					t.Fatalf("%T Iquantum(%v) = %d, want %d", x, x, got, want)
+				}
+			}
+		}
+	}
+	for _, x := range []D{decimal.Inf[D](1), decimal.Inf[D](-1), decimal.NaN[D]()} {
+		if got := decimal.Iquantum(x); got != 1<<31-1 {
+			t.Errorf("%T Iquantum(%v) = %d, want MaxInt32", x, x, got)
+		}
+	}
+	if got := decimal.Iquantum(D(1.50)); got != -2 {
+		t.Errorf("%T Iquantum(1.50) = %d, want -2", got, got)
+	}
+}
+
 // TestLimits checks the limit constants against the formats.
 func TestLimits(t *testing.T) {
 	text := func(d decimal128) string { return strconv.FormatDecimal(d, 'e', -1, 128) }
