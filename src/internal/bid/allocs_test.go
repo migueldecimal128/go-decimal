@@ -654,10 +654,17 @@ func allocCases() map[string]func() {
 		"Float32From128": eachMode(all128, func(x bid.Uint128, m bid.RoundingDirection) { asF32 += bid.Float32From128(x, m) }),
 
 		// string.go. dst has the spare capacity the contract requires.
-		"Append64":        each(all64, func(x uint64) { asBuf = bid.Append64(buf[:0], x) }),
-		"Append128":       each(all128, func(x bid.Uint128) { asBuf = bid.Append128(buf[:0], x) }),
-		"AppendSci64":     each(all64, func(x uint64) { asBuf = bid.AppendSci64(buf[:0], x) }),
-		"AppendSci128":    each(all128, func(x bid.Uint128) { asBuf = bid.AppendSci128(buf[:0], x) }),
+		"Append64":     each(all64, func(x uint64) { asBuf = bid.Append64(buf[:0], x) }),
+		"Append128":    each(all128, func(x bid.Uint128) { asBuf = bid.Append128(buf[:0], x) }),
+		"AppendSci64":  each(all64, func(x uint64) { asBuf = bid.AppendSci64(buf[:0], x) }),
+		"AppendSci128": each(all128, func(x bid.Uint128) { asBuf = bid.AppendSci128(buf[:0], x) }),
+		"UBDAppendText128": each(all128, func(x bid.Uint128) {
+			u := bid.UBDFromBID128(x)
+			asBuf = bid.UBDAppendText128(buf[:0], bid.UBD128{Lo: u.Lo, Hi: u.Hi}, int(x.Lo%4))
+		}),
+		"DPDAppendText128": each(all128, func(x bid.Uint128) {
+			asBuf = bid.DPDAppendText128(buf[:0], bid.DPDFromBID128(x), int(x.Lo%4))
+		}),
 		"IsShort128":      each(all128, func(x bid.Uint128) { asBool = bid.IsShort128(x) }),
 		"IsShortFixed128": each(all128, func(x bid.Uint128) { asBool = bid.IsShortFixed128(x) }),
 		"FixedForm128": func() {

@@ -992,6 +992,14 @@ func benchRowList() benchRows {
 	rs.add("DPDUnpackDigits", "128", "mixed", "DPDUnpackDigits128", func(b *testing.B) {
 		loop1(b, dpd128, func(x bits) int { _, _, n, _ := bid.DPDUnpackDigits128(&digs128, x); return n })
 	})
+	rs.add("UBDAppendText", "128", "engineering", "UBDAppendText128", func(b *testing.B) {
+		loop1(b, ubd128, func(x bits) int {
+			return len(bid.UBDAppendText128(buf[:0], bid.UBD128{Lo: x.Lo, Hi: x.Hi}, bid.StyleEngineering))
+		})
+	})
+	rs.add("DPDAppendText", "128", "engineering", "DPDAppendText128", func(b *testing.B) {
+		loop1(b, dpd128, func(x bits) int { return len(bid.DPDAppendText128(buf[:0], x, bid.StyleEngineering)) })
+	})
 
 	return rs
 }

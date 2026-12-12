@@ -134,3 +134,15 @@ pkg math/decimal, method (IEEE754Class) String() string #19787
 pkg math/decimal, type IEEE754Class int #19787
 pkg math/decimal, func IsCanonicalBID128(uint64, uint64) bool #19787
 pkg math/decimal, func IsCanonicalDPD128(uint64, uint64) bool #19787
+pkg math/decimal, const StyleAutomatic = 0 #19787
+pkg math/decimal, const StyleAutomatic Style #19787
+pkg math/decimal, const StyleCoefficientExponent = 3 #19787
+pkg math/decimal, const StyleCoefficientExponent Style #19787
+pkg math/decimal, const StyleEngineering = 2 #19787
+pkg math/decimal, const StyleEngineering Style #19787
+pkg math/decimal, const StyleExponential = 1 #19787
+pkg math/decimal, const StyleExponential Style #19787
+pkg math/decimal, func Append[$0 Decimal]([]uint8, $0, Style) []uint8 #19787
+pkg math/decimal, func Text[$0 Decimal]($0, Style) string #19787
+pkg math/decimal, method (Style) String() string #19787
+pkg math/decimal, type Style int #19787

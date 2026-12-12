@@ -1098,7 +1098,7 @@ var decOps = map[string]decOp{
 func vecOpReason(op string) string {
 	switch op {
 	case "canonical", "copy",
-		"minmag", "maxmag", "toeng", "plus", "minus":
+		"minmag", "maxmag", "plus", "minus":
 		return "op: IEEE or identity operation outside the kernel API"
 	case "?malformed":
 		return "malformed line"
@@ -1121,6 +1121,9 @@ func evalDec(im impl, v *decVector) vecOutcome {
 	op := strings.ToLower(v.op)
 	if op == "apply" || op == "tosci" {
 		return evalDecParse(im, f, v, op == "apply")
+	}
+	if op == "toeng" {
+		return evalDecEng(im, f, v)
 	}
 	spec, ok := decOps[op]
 	if !ok {
@@ -1514,6 +1517,52 @@ func evalDecParse(im impl, f *format, v *decVector, apply bool) vecOutcome {
 		}
 	}
 	return vecOutcome{pass: pass, got: got}
+}
+
+// evalDecEng runs toEng: the operand through the target's Parse, then the
+// kernel's engineering style (StyleEngineering) on UBD and on DPD, which
+// must agree with the result and so with each other.
+func evalDecEng(im impl, f *format, v *decVector) vecOutcome {
+	if len(v.args) != 1 {
+		return vecSkip("malformed line")
+	}
+	s := v.args[0]
+	rd, ok := vecDirection(v.ctx.rounding)
+	switch {
+	case w64(f):
+		return vecSkip("format: the text styles are decimal128 entries")
+	case strings.HasPrefix(s, "#"):
+		return vecSkip("operand: hex encoding")
+	case v.hasCond("invalid_operation"):
+		return vecSkip("contract: signaling NaN reports no Invalid")
+	case !ok:
+		return vecSkip("context: rounding direction outside the contract")
+	case v.result == "?" || strings.HasPrefix(v.result, "#"):
+		return vecSkip("result: undefined or hex")
+	}
+	var x bits
+	var st bid.Status
+	implemented, err := try(func() { x, st = im.parse(f, s, rd) })
+	switch {
+	case !implemented:
+		return vecSkip(implSkipReason(err))
+	case err != nil:
+		return vecOutcome{got: err.Error()}
+	}
+	if st&^bid.Syntax != 0 {
+		return vecSkip("operand: toEng operand not representable")
+	}
+	if why := nanPayloadSizeDivergence(f, s, v.result, v.hasCond("conversion_syntax"), x, st); why != "" {
+		return vecSkip(why)
+	}
+	u := bid.UBDFromBID128(x)
+	ubd := string(bid.UBDAppendText128(nil, bid.UBD128{Lo: u.Lo, Hi: u.Hi}, bid.StyleEngineering))
+	dpd := string(bid.DPDAppendText128(nil, bid.DPDFromBID128(x), bid.StyleEngineering))
+	got := ubd
+	if dpd != ubd {
+		got += " (DPD " + dpd + ")"
+	}
+	return vecOutcome{pass: ubd == v.result && dpd == v.result, got: got}
 }
 
 // ------------------------------------------------------------------ Intel
