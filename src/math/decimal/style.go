@@ -32,7 +32,7 @@ const (
 	// where StyleAutomatic has it, and otherwise an exponent that is a
 	// multiple of three, with one to three digits before the point:
 	// "12.3E+3", "10E+3" for 1E+4, "0.00E+6" for 0E+4. Where it pads the
-	// coefficient with zeros, as for 1E+4, the text has the value but not
+	// coefficient with zeros, as for 1E+4, the printed form does not show
 	// the quantum.
 	StyleEngineering
 	// StyleCoefficientExponent is the coefficient's digits and the
@@ -57,9 +57,10 @@ func (s Style) String() string {
 }
 
 // Text returns x in the given style. For a finite x, [strconv.ParseDecimal]
-// of the text returns x. Every style but StyleEngineering also keeps the
-// quantum; StyleEngineering keeps it except where it pads the coefficient
-// with zeros to reach a multiple of three (1E+4 is "10E+3").
+// of the text returns x's value, and in every style but StyleEngineering
+// also its quantum. Where StyleEngineering pads the coefficient with zeros
+// to reach a multiple of three, the printed form does not show the quantum:
+// 1E+4 prints as "10E+3", which parses to exponent 3.
 func Text[D Decimal](x D, style Style) string { return impl.Text[D](x, int(style)) }
 
 // Append appends x in the given style to b and returns the extended

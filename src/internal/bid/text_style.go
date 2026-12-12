@@ -23,7 +23,7 @@ const (
 	// where StyleAutomatic has it, and otherwise an exponent that is a
 	// multiple of three, with one to three digits before the point
 	// ("12.3E+3", "0.00E+6" for 0E+4). Where it pads the coefficient
-	// with zeros ("10E+3" for 1E+4) the text keeps the value, not the
+	// with zeros ("10E+3" for 1E+4) the printed form does not show the
 	// quantum.
 	StyleEngineering
 	// StyleCoefficientExponent is the coefficient's digits and the

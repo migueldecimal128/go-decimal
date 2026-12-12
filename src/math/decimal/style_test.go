@@ -13,8 +13,9 @@ import (
 )
 
 // TestText checks the four styles on both types, their names, and that a
-// finite value's text in every style parses back to the value, with its
-// quantum in every style but StyleEngineering.
+// finite value's text in every style parses back to the value, and to its
+// quantum in every style but StyleEngineering, whose padding zeros do not
+// show it.
 func TestText(t *testing.T) {
 	styles := []decimal.Style{decimal.StyleAutomatic, decimal.StyleExponential,
 		decimal.StyleEngineering, decimal.StyleCoefficientExponent}
