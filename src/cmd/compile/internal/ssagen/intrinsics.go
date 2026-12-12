@@ -290,6 +290,9 @@ func initIntrinsics(cfg *intrinsicBuildConfig) {
 	addDPD("internal/bid", "DPDLogb128", func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
 		return s.newValue1(ssaop.OpDPDLogb128, n.Type(), s.dpdOfUint128(args[0]))
 	}, sys.ArchPPC64LE)
+	addDPD("internal/bid", "dpdCoeffDigitLenNonzero128", func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
+		return s.newValue1(ssaop.OpDPDCoeffDigitLen128, n.Type(), s.dpdOfUint128(args[0]))
+	}, sys.ArchPPC64LE)
 
 	/******** runtime ********/
 	if !cfg.instrumenting {

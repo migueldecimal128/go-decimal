@@ -375,6 +375,10 @@
 // at most 33, cannot pass Xmax; the result is E(x) + E(reround(1, x at 0))
 // less twice the bias.
 (DPDLogb128 x) => (ADDconst [-2*6176] (ADD <typ.Int64> (MFVSRD (DXEXQ x)) (MFVSRD (DXEXQ (DRRNDQ <x.Type> [1] (MTVSRD (MOVDconst [1])) (DIEXQ <x.Type> (MTVSRD (MOVDconst [6176])) x))))))
+// The digit count of a non-zero x, from the same reround: x at the fixed
+// biased exponent 6176, rerounded to one digit toward zero, is at 6176
+// plus the digit count less one.
+(DPDCoeffDigitLen128 x) => (ADDconst [1-6176] (MFVSRD (DXEXQ (DRRNDQ <x.Type> [1] (MTVSRD (MOVDconst [1])) (DIEXQ <x.Type> (MTVSRD (MOVDconst [6176])) x)))))
 (Select0 (DPDDecodeBCD128 x)) => (MFVSRD (PairWord <typ.Float64> [0] (DDEDPDQ <x.Type> x)))
 (Select1 (DPDDecodeBCD128 x)) => (MFVSRD (PairWord <typ.Float64> [1] (DDEDPDQ <x.Type> x)))
 // The memory form of a decimal128 differs from its native encoding in

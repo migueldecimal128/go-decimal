@@ -7298,6 +7298,7 @@ const (
 	OpDPDExtractExp128
 	OpDPDInsertBiasedExp128
 	OpDPDLogb128
+	OpDPDCoeffDigitLen128
 	OpDPDDecodeBCD128
 	OpDPDFromInt64
 	OpDPDToInt64
@@ -116025,6 +116026,11 @@ var OpcodeTable = [...]OpInfo{
 	},
 	{
 		Name:    "DPDLogb128",
+		ArgLen:  1,
+		Generic: true,
+	},
+	{
+		Name:    "DPDCoeffDigitLen128",
 		ArgLen:  1,
 		Generic: true,
 	},

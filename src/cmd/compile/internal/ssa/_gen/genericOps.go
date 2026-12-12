@@ -657,6 +657,9 @@ var genericOps = []opData{
 	// The exponent of the most significant digit of the finite non-zero
 	// arg0.
 	{name: "DPDLogb128", argLength: 1, typ: "Int64"},
+	// The number of digits of the coefficient of the finite non-zero
+	// arg0.
+	{name: "DPDCoeffDigitLen128", argLength: 1, typ: "Int64"},
 	// The rightmost 32 digits of the coefficient of the finite arg0 in
 	// unsigned BCD, (hi, lo), as DFP Decode DPD To BCD gives them.
 	{name: "DPDDecodeBCD128", argLength: 1, typ: "(UInt64,UInt64)"},

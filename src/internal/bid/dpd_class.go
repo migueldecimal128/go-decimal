@@ -98,6 +98,26 @@ func dpdDigits128(x Uint128) int {
 	return n
 }
 
+// dpdCoeffDigitLen128 returns the number of digits of the coefficient of
+// the finite DPD x, 0 for a zero, as bits.Len counts bits. Where decimal128
+// is stored as DPD (NativeDPD, linux/ppc64le) the count of a non-zero x is
+// POWER's reround (dpdCoeffDigitLenNonzero128), which counts a zero as one
+// digit, so a zero is tested first, with DFP Test Data Class; elsewhere it
+// is the count of the declets (dpdDigits128), whose zero is 0.
+func dpdCoeffDigitLen128(x Uint128) int {
+	if NativeDPD && DPDIsZero128(x) {
+		return 0
+	}
+	return dpdCoeffDigitLenNonzero128(x)
+}
+
+// dpdCoeffDigitLenNonzero128 returns the number of digits of the
+// coefficient of the finite non-zero DPD x. On ppc64le it is DFP Insert
+// Biased Exponent to a fixed exponent, DFP Reround to one digit toward zero
+// and DFP Extract Biased Exponent: the reround raises the exponent by the
+// digits it drops (see DPDLogb128). Elsewhere it is dpdDigits128.
+func dpdCoeffDigitLenNonzero128(x Uint128) int { return dpdDigits128(x) }
+
 // DPDIsSubnormal128 reports whether x is finite, non-zero and below the
 // smallest normal magnitude 10^Emin128 (isSubnormal): its most significant
 // digit, at exponent Q(x) + digits - 1, is below Emin128. Only an exponent
@@ -110,7 +130,7 @@ func DPDIsSubnormal128(x Uint128) bool {
 	if e >= Emin128 {
 		return false
 	}
-	n := dpdDigits128(x)
+	n := dpdCoeffDigitLen128(x)
 	return n != 0 && e+n-1 < Emin128
 }
 
@@ -121,7 +141,7 @@ func DPDIsNormal128(x Uint128) bool {
 		return false
 	}
 	e := dpdExp128(x)
-	return e >= Emin128 || e+dpdDigits128(x)-1 >= Emin128
+	return e >= Emin128 || e+dpdCoeffDigitLenNonzero128(x)-1 >= Emin128
 }
 
 // DPDClass128 returns the class of x (class), one of the Class constants.
@@ -346,7 +366,7 @@ func dpdWithBiasedExp128(x Uint128, e int) Uint128 {
 // one. On ppc64le it is the sequence of the ISA's programming note on DFP
 // Reround: the coefficient is moved to a fixed exponent, rerounded to one
 // digit toward zero, and the exponent of that is the digit count's.
-func DPDLogb128(x Uint128) int { return dpdExp128(x) + dpdDigits128(x) - 1 }
+func DPDLogb128(x Uint128) int { return dpdExp128(x) + dpdCoeffDigitLenNonzero128(x) - 1 }
 
 // DPDScaleB128 returns x × 10^n with the exponent Q(x) + n, exactly, and
 // true, when x is finite and that exponent is one of decimal128's

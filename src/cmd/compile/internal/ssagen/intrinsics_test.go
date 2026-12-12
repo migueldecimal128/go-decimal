@@ -1060,6 +1060,7 @@ var wantIntrinsics = map[testIntrinsicKey]struct{}{
 	{"ppc64le", "internal/bid", "dpdBiasedExp128"}:                     struct{}{},
 	{"ppc64le", "internal/bid", "dpdWithBiasedExp128"}:                 struct{}{},
 	{"ppc64le", "internal/bid", "DPDLogb128"}:                          struct{}{},
+	{"ppc64le", "internal/bid", "dpdCoeffDigitLenNonzero128"}:          struct{}{},
 	{"ppc64le", "internal/bid", "dpdBCD128"}:                           struct{}{},
 	{"ppc64le", "internal/bid", "DPDAbsWord"}:                          struct{}{},
 	{"ppc64le", "internal/bid", "DPDCopysignWord"}:                     struct{}{},

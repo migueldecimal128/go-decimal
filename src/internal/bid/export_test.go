@@ -11,6 +11,11 @@ package bid
 // imported any of them would be an import cycle. TestNoInternalTests enforces
 // this. This file may import only packages that do not depend on internal/bid.
 
+// DPDCoeffDigitLen128 and DPDCoeffDigitLenNonzero128 count the digits of a
+// DPD coefficient.
+func DPDCoeffDigitLen128(x Uint128) int        { return dpdCoeffDigitLen128(x) }
+func DPDCoeffDigitLenNonzero128(x Uint128) int { return dpdCoeffDigitLenNonzero128(x) }
+
 // Types.
 type (
 	DigitClass = digitClass

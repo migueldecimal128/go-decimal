@@ -210,6 +210,8 @@ func RewriteValue(v *ssa.Value) bool {
 		return rewriteValue_OpDPDAdd128(v)
 	case ssaop.OpDPDAdd64:
 		return rewriteValue_OpDPDAdd64(v)
+	case ssaop.OpDPDCoeffDigitLen128:
+		return rewriteValue_OpDPDCoeffDigitLen128(v)
 	case ssaop.OpDPDCopysignWord:
 		return rewriteValue_OpDPDCopysignWord(v)
 	case ssaop.OpDPDDiv128:
@@ -1969,6 +1971,37 @@ func rewriteValue_OpDPDAdd64(v *ssa.Value) bool {
 		v2 := b.NewValue0(v.Pos, ssaop.OpPPC64MTVSRD, typ.Float64)
 		v2.AddArg(y)
 		v0.AddArg2(v1, v2)
+		v.AddArg(v0)
+		return true
+	}
+}
+func rewriteValue_OpDPDCoeffDigitLen128(v *ssa.Value) bool {
+	v_0 := v.Args[0]
+	b := v.Block
+	typ := &b.Func.Config.Types
+	// match: (DPDCoeffDigitLen128 x)
+	// result: (ADDconst [1-6176] (MFVSRD (DXEXQ (DRRNDQ <x.Type> [1] (MTVSRD (MOVDconst [1])) (DIEXQ <x.Type> (MTVSRD (MOVDconst [6176])) x)))))
+	for {
+		x := v_0
+		v.Reset(ssaop.OpPPC64ADDconst)
+		v.AuxInt = ssa.Int64ToAuxInt(1 - 6176)
+		v0 := b.NewValue0(v.Pos, ssaop.OpPPC64MFVSRD, typ.Int64)
+		v1 := b.NewValue0(v.Pos, ssaop.OpPPC64DXEXQ, typ.Float64)
+		v2 := b.NewValue0(v.Pos, ssaop.OpPPC64DRRNDQ, x.Type)
+		v2.AuxInt = ssa.Int8ToAuxInt(1)
+		v3 := b.NewValue0(v.Pos, ssaop.OpPPC64MTVSRD, typ.Float64)
+		v4 := b.NewValue0(v.Pos, ssaop.OpPPC64MOVDconst, typ.Int64)
+		v4.AuxInt = ssa.Int64ToAuxInt(1)
+		v3.AddArg(v4)
+		v5 := b.NewValue0(v.Pos, ssaop.OpPPC64DIEXQ, x.Type)
+		v6 := b.NewValue0(v.Pos, ssaop.OpPPC64MTVSRD, typ.Float64)
+		v7 := b.NewValue0(v.Pos, ssaop.OpPPC64MOVDconst, typ.Int64)
+		v7.AuxInt = ssa.Int64ToAuxInt(6176)
+		v6.AddArg(v7)
+		v5.AddArg2(v6, x)
+		v2.AddArg2(v3, v5)
+		v1.AddArg(v2)
+		v0.AddArg(v1)
 		v.AddArg(v0)
 		return true
 	}
