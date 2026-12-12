@@ -15,7 +15,6 @@ import (
 	"fmt"
 	"math/decimal"
 	"reflect"
-	"runtime"
 	"unsafe"
 )
 
@@ -153,8 +152,12 @@ func main() {
 	// encoding survives on every target. A non-canonical one survives where
 	// the memory form is BID; where it is DPD (linux/ppc64le), a value
 	// holds the value the encoding reads as, and the bits functions return
-	// its canonical encoding (see decimal.BID64bits).
-	dpd := runtime.GOARCH == "ppc64le"
+	// its canonical encoding (see decimal.BID64bits). The memory form is
+	// told from a stored value, as GOEXPERIMENT=decimalsoft makes
+	// linux/ppc64le BID: 10's coefficient is 0xa in BID and 0x010 in DPD,
+	// and the exponent field cancels against 0E+0's in both.
+	ten := decimal64(10)
+	dpd := *(*uint64)(unsafe.Pointer(&ten)) != 0xa
 	for _, c := range []struct {
 		b, canon64, canonHi, canonLo uint64
 	}{
