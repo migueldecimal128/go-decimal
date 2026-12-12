@@ -32,9 +32,12 @@ const (
 )
 
 // UBDAppendText128 appends the UBD x in the given style (StyleAutomatic
-// and the others) and returns the extended buffer.
+// and the others) and returns the extended buffer. A short value
+// (IsShort128) is plain notation in StyleAutomatic and StyleEngineering,
+// and with ShortLen128 bytes of spare capacity is written by PutShort128
+// straight into dst.
 func UBDAppendText128(dst []byte, x UBD128, style int) []byte {
-	if style == StyleAutomatic {
+	if style == StyleAutomatic || style == StyleEngineering && UBDIsShort128(x) {
 		return ubdAppendSci128(dst, x)
 	}
 	if !UBDIsFinite128(x) {
@@ -46,10 +49,17 @@ func UBDAppendText128(dst []byte, x UBD128, style int) []byte {
 }
 
 // DPDAppendText128 is UBDAppendText128 for the DPD x. A finite value's
-// digits come from the BCD of its declets (DPDUnpackDigits128), with no
-// conversion to UBD; only an infinity or a NaN is converted, to be
-// written by the UBD path.
+// digits come from the BCD of its declets, with no conversion to UBD: a
+// short value's from DPDShortParts128, written by DPDPutShort128 as
+// strconv writes it, any other's from DPDUnpackDigits128. Only an infinity
+// or a NaN is converted, to be written by the UBD path.
 func DPDAppendText128(dst []byte, x Uint128, style int) []byte {
+	if i := len(dst); (style == StyleAutomatic || style == StyleEngineering) &&
+		cap(dst)-i >= ShortLen128 && DPDUnderTenDigits128(x) {
+		if sign, frac, c, ok := DPDShortParts128(x, false); ok {
+			return dst[:i+DPDPutShort128((*[ShortLen128]byte)(dst[i:i+ShortLen128]), sign, frac, c)]
+		}
+	}
 	var buf [Precision128]byte
 	kind, neg, n, exp := DPDUnpackDigits128(&buf, x)
 	if kind != KindFinite {

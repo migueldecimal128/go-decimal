@@ -54,6 +54,28 @@ func TestTextStyles(t *testing.T) {
 		}
 	}
 
+	// The short values, which have a path of their own, at every exponent
+	// they span.
+	for _, s := range []string{"0", "-0", "0.00", "0.0000", "7", "-42", "999999", "1.5", "12.34",
+		"-3.25", "999999.99", "0.0001", "-0.0005", "12345678E-4", "99999999E-2", "1000", "-0.0"} {
+		x, _ := bid.Parse128(s, bid.RoundTiesToEven)
+		for style := range 4 {
+			ubd, dpd := styled(x, style)
+			want := s // plain notation in StyleAutomatic and StyleEngineering
+			switch {
+			case style == bid.StyleExponential || style == bid.StyleCoefficientExponent:
+				want = ubd // checked by the cases above; here only the paths
+			case s == "12345678E-4":
+				want = "1234.5678"
+			case s == "99999999E-2":
+				want = "999999.99"
+			}
+			if ubd != want || dpd != want {
+				t.Errorf("%q style %d: UBD %q, DPD %q, want %q", s, style, ubd, dpd, want)
+			}
+		}
+	}
+
 	// Every length and exponent: DPD agrees with UBD, and the automatic
 	// style is AppendSci128.
 	r := rand.New(rand.NewPCG(5, 6))
@@ -71,10 +93,20 @@ func TestTextStyles(t *testing.T) {
 	}
 }
 
-// styled is the BID x in the style, written from UBD and from DPD.
+// styled is the BID x in the style, written from UBD and from DPD. Each is
+// written twice, into no spare capacity and into ample, where the short
+// values take their own path; the two must agree.
 func styled(x bid.Uint128, style int) (ubd, dpd string) {
 	u := bid.UBDFromBID128(x)
-	ubd = string(bid.UBDAppendText128(nil, bid.UBD128{Lo: u.Lo, Hi: u.Hi}, style))
-	dpd = string(bid.DPDAppendText128(nil, bid.DPDFromBID128(x), style))
+	w, d := bid.UBD128{Lo: u.Lo, Hi: u.Hi}, bid.DPDFromBID128(x)
+	ubd = string(bid.UBDAppendText128(nil, w, style))
+	dpd = string(bid.DPDAppendText128(nil, d, style))
+	roomy := make([]byte, 0, 2*bid.MaxLen128)
+	if r := string(bid.UBDAppendText128(roomy, w, style)); r != ubd {
+		ubd += " (with room " + r + ")"
+	}
+	if r := string(bid.DPDAppendText128(roomy, d, style)); r != dpd {
+		dpd += " (with room " + r + ")"
+	}
 	return ubd, dpd
 }
