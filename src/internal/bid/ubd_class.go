@@ -4,6 +4,8 @@
 
 package bid
 
+import "math/bits"
+
 // The non-computational predicates of IEEE 754-2019 clause 5.7.2 on UBD.
 // None of them is exceptional, even for a signaling NaN. Each reads the
 // high word's tag, exponent and coefficient bits; see the layout at UBD.
@@ -35,6 +37,30 @@ func UBDIsSubnormal128(x UBD128) bool {
 // (isNormal).
 func UBDIsNormal128(x UBD128) bool {
 	return UBDIsFinite128(x) && !UBDIsZero128(x) && !UBDIsSubnormal128(x)
+}
+
+// ubdCoeffDigitLen128 returns the number of digits of the coefficient of
+// the finite UBD x, 0 for a zero. The coefficient is the binary integer in
+// the low 113 bits, and the count is cDigits128's, written out on the
+// masked words: as a call to cDigits128 it is one over the inlining budget.
+func ubdCoeffDigitLen128(x UBD128) int {
+	hi := x.Hi & UBDCoeffMaskHi
+	n := bits.Len64(x.Lo)
+	if hi != 0 {
+		n = 64 + bits.Len64(hi)
+	}
+	t := uint(n) * 1233 >> 12
+	p := &pow10tab128[min(t, uint(len(pow10tab128)-1))]
+	_, b := bits.Sub64(x.Lo, p.Lo, 0)
+	_, b = bits.Sub64(hi, p.Hi, b)
+	return int(t) + 1 - int(b)
+}
+
+// UBDLogB128 returns the exponent of the most significant digit of the
+// finite non-zero UBD x (logB, IEEE 754-2019 clause 5.3.3): its exponent
+// plus its coefficient's digit count less one.
+func UBDLogB128(x UBD128) int {
+	return int(int64(x.Hi)>>UBDExpShift) + ubdCoeffDigitLen128(x) - 1
 }
 
 // UBDIsCanonical128 reports whether x is canonical (isCanonical). It is

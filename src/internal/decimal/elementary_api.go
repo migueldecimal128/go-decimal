@@ -118,6 +118,9 @@ func Ilogb[D Decimal](x D) int {
 	if !is64(x) && bid.NativeDPD {
 		return ilogb128(decimal128(x))
 	}
+	if !is64(x) && bid.NativeUBD128 {
+		return ilogbUBD128(decimal128(x))
+	}
 	switch {
 	case IsNaN(x) || x-x != 0:
 		return ilogbInfNaN
@@ -138,6 +141,19 @@ func ilogb128(x decimal128) int {
 		return ilogbZero
 	}
 	return ilogbInfNaN
+}
+
+// ilogbUBD128 is Ilogb where decimal128 is stored as UBD: the class from
+// the tag and coefficient bits, and bid.UBDLogB128 for a finite non-zero x.
+func ilogbUBD128(x decimal128) int {
+	u := ubdWords(x)
+	switch {
+	case !bid.UBDIsFinite128(u):
+		return ilogbInfNaN
+	case bid.UBDIsZero128(u):
+		return ilogbZero
+	}
+	return bid.UBDLogB128(u)
 }
 
 func Nextafter[D Decimal](x, y D) D {

@@ -16,6 +16,9 @@ package bid
 func DPDCoeffDigitLen128(x Uint128) int        { return dpdCoeffDigitLen128(x) }
 func DPDCoeffDigitLenNonzero128(x Uint128) int { return dpdCoeffDigitLenNonzero128(x) }
 
+// UBDCoeffDigitLen128 counts the digits of a UBD coefficient.
+func UBDCoeffDigitLen128(x UBD128) int { return ubdCoeffDigitLen128(x) }
+
 // Types.
 type (
 	DigitClass = digitClass

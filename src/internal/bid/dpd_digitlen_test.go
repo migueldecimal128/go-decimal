@@ -53,3 +53,26 @@ func TestDPDCoeffDigitLen128(t *testing.T) {
 		}
 	}
 }
+
+// TestUBDCoeffDigitLen128 checks the UBD digit count and logB against the
+// length and exponent the value was made with.
+func TestUBDCoeffDigitLen128(t *testing.T) {
+	r := rand.New(rand.NewPCG(3, 4))
+	for n := 0; n <= 34; n++ {
+		for range 2000 {
+			b := bid.BIDFromDPD128(dpdWithDigitLen(r, n))
+			_, _, _, exp := bid.Unpack128(b)
+			u := bid.UBDFromBID128(b)
+			x := bid.UBD128{Hi: u.Hi, Lo: u.Lo}
+			if got := bid.UBDCoeffDigitLen128(x); got != n {
+				t.Fatalf("UBDCoeffDigitLen128(%#x %#x) = %d, want %d", x.Hi, x.Lo, got, n)
+			}
+			if n == 0 {
+				continue
+			}
+			if got := bid.UBDLogB128(x); got != exp+n-1 {
+				t.Fatalf("UBDLogB128(%#x %#x) = %d, want %d", x.Hi, x.Lo, got, exp+n-1)
+			}
+		}
+	}
+}
