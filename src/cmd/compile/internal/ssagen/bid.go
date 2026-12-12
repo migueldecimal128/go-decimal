@@ -192,9 +192,14 @@ func ubdLowered(x *ssa.Value) bool {
 
 // bidKernelDirect reports whether the target takes the decimal128
 // operators' general cases straight to internal/bid: the BID targets with
-// the integer fast paths, where the native encoding is the kernel's.
+// the integer fast paths, where the native encoding is the kernel's. With
+// GOEXPERIMENT=decimalsoft linux/ppc64le is one of them, so that its
+// software decimals are those of arm64 and amd64.
 func bidKernelDirect() bool {
-	return !ir.DecimalDPD() && (Arch.LinkArch.Family == sys.ARM64 || Arch.LinkArch.Family == sys.AMD64)
+	if ir.DecimalDPD() {
+		return false
+	}
+	return Arch.LinkArch.Family == sys.ARM64 || Arch.LinkArch.Family == sys.AMD64 || Arch.LinkArch.Name == "ppc64le"
 }
 
 // ubdEarlyExit is the value val where fast holds, else what slow builds (a

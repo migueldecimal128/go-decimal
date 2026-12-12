@@ -44,6 +44,9 @@ type pairTest struct {
 }
 
 func newPairTest(t *testing.T) *pairTest {
+	if !types.Decimal128Whole() {
+		t.Skip("GOEXPERIMENT=decimalsoft: no decimal128 pairs on ppc64le")
+	}
 	c := testConfigArch(t, "ppc64le")
 	p := &pairTest{t: t, c: c, reg: map[string]ssaop.Register{}}
 	for i := range c.config.Registers {

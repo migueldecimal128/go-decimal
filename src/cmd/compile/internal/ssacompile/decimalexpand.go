@@ -18,7 +18,8 @@ import (
 // decimalExpand replaces the generic decimal128 operations, which ssagen
 // emits on every target, with the target's code for them:
 //
-//   - arm64 and amd64 (BID targets with the integer fast paths): the inline
+//   - arm64 and amd64, and linux/ppc64le with GOEXPERIMENT=decimalsoft
+//     (BID targets with the integer fast paths): the inline
 //     UBD fast paths of the ubdLevel setting, in front of a call to the
 //     kernel's entry in internal/bid;
 //   - linux/ppc64le (ir.DecimalDPD): the DPD ops, which become POWER's
@@ -92,7 +93,7 @@ func ubdLevel3() bool { return ubdLevel() == base.DecimalInlineFull }
 // targets with the integer fast paths, where the native encoding is the
 // kernel's.
 func ubdKernelDirect(f *ssa.Func) bool {
-	return !ir.DecimalDPD() && (f.Config.Arch == "arm64" || f.Config.Arch == "amd64")
+	return !ir.DecimalDPD() && (f.Config.Arch == "arm64" || f.Config.Arch == "amd64" || f.Config.Arch == "ppc64le")
 }
 
 // dexp builds the expansion of one generic decimal op, v. Its methods

@@ -6,7 +6,6 @@ package ir
 
 import (
 	"internal/bid"
-	"internal/buildcfg"
 	"internal/constdecimal"
 
 	"cmd/compile/internal/types"
@@ -16,10 +15,11 @@ import (
 // rather than BID: whether a decimal value in memory is its DPD encoding
 // XORed with the DPD encoding of 0E+0. That is so on linux/ppc64le, whose
 // decimal floating-point unit works on DPD and to whose instructions the
-// compiler lowers the decimal operators. It is the target's choice, so the
+// compiler lowers the decimal operators, unless GOEXPERIMENT=decimalsoft
+// (types.DecimalDFP). It is the target's choice, so the
 // compiler decides it here and never through internal/bid's Native names,
 // which describe the target internal/bid itself was compiled for.
-func DecimalDPD() bool { return buildcfg.GOARCH == "ppc64le" }
+func DecimalDPD() bool { return types.DecimalDFP() }
 
 // DecimalUBD128 reports whether the target stores decimal128 in the UBD
 // layout (internal/bid's ubd.go): every target whose decimal128 is not DPD.
