@@ -623,11 +623,16 @@ func compose128(neg bool, hi, lo uint64, exp int) decimal128 {
 		return compose128Round(neg, hi, lo, exp)
 	}
 	if bid.NativeDPD {
-		x := decimal128(int64(lo))
-		if neg {
-			x = -x // a zero coefficient too: -0
+		// Below 10^6, two declets from a table; above, DFP Convert From
+		// Fixed Quad at exponent 0, where the stored words hold the
+		// coefficient alone, all in Lo. Either way the leading digit is 0,
+		// so the sign and exponent are bits of Hi, without DIEXQ.
+		if lo < 1_000_000 {
+			return fromDPD(bid.DPDSmall128(neg, lo, exp+bid.Bias128))
 		}
-		return fromDPD(bid.DPDWithBiasedExp128(dpdWords(x), exp+bid.Bias128))
+		x := bid.DPDSmall128(neg, 0, exp+bid.Bias128)
+		_, x.Lo = Bits128(decimal128(int64(lo)))
+		return fromDPD(x)
 	}
 	sign := uint64(0)
 	if neg {

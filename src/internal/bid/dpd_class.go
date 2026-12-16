@@ -353,9 +353,19 @@ func dpdBiasedExp128(x Uint128) int {
 	return dpdExp128(x) + Bias128
 }
 
-// DPDWithBiasedExp128 is dpdWithBiasedExp128, for internal/decimal's
-// Compose.
-func DPDWithBiasedExp128(x Uint128, e int) Uint128 { return dpdWithBiasedExp128(x, e) }
+// DPDSmall128 returns the DPD encoding of the decimal128 with the sign neg,
+// the coefficient c, below 10^6, and the biased exponent e,
+// 0 <= e <= maxBiasedExp128. Its high word depends only on neg and e: with
+// c = 0 it is the high word of every coefficient below 10^33, whose
+// leading digit is 0.
+func DPDSmall128(neg bool, c uint64, e int) Uint128 {
+	hi := uint64(e)>>12<<(dpdCombShift+3) | uint64(e)&dpdExpContMask128<<dpdExpContShift128
+	if neg {
+		hi |= SignMask128Hi
+	}
+	q := c / 1000
+	return Uint128{Hi: hi, Lo: uint64(bin2dpd[c-q*1000]) | uint64(bin2dpd[q])<<10}
+}
 
 // dpdWithBiasedExp128 returns the finite x with the biased exponent e,
 // 0 <= e <= maxBiasedExp128: its sign and coefficient at another exponent,

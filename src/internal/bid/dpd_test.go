@@ -248,3 +248,20 @@ func (g *gen) next(i int) bits {
 	g.regime = regime(i % int(numRegimes))
 	return g.dec()
 }
+
+func TestDPDSmall128(t *testing.T) {
+	for _, c := range []uint64{0, 1, 9, 10, 99, 100, 999, 1000, 1001, 123456, 999999} {
+		for _, e := range []int{0, 1, 2, 4095, 4096, 6174, 6176, 8191, 8192, 12287} {
+			for _, neg := range []bool{false, true} {
+				hi := uint64(e) << 49
+				if neg {
+					hi |= bid.SignMask128Hi
+				}
+				want := bid.DPDFromBID128(bid.Uint128{Hi: hi, Lo: c})
+				if got := bid.DPDSmall128(neg, c, e); got != want {
+					t.Errorf("DPDSmall128(%v, %d, %d) = %016x %016x, want %016x %016x", neg, c, e, got.Hi, got.Lo, want.Hi, want.Lo)
+				}
+			}
+		}
+	}
+}
