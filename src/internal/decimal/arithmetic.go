@@ -611,7 +611,32 @@ func compose64(neg bool, hi, lo uint64, exp int) decimal64 {
 	b, _ := bid.RoundWide64(neg, bid.Uint128{Hi: hi, Lo: lo}, exp, false, bid.RoundTiesToEven)
 	return BID64frombits(b)
 }
+
+// compose128 takes a one-word coefficient below 2^63 with an exponent in
+// range, the common case, without rounding: the value is exact. On a DPD
+// target that is DFP Convert From Fixed Quad, which converts the binary
+// coefficient to DPD, then DFP Insert Biased Exponent Quad; elsewhere the UBD
+// fields are packed as they are. Everything else is rounded by
+// compose128Round.
 func compose128(neg bool, hi, lo uint64, exp int) decimal128 {
+	if hi != 0 || lo >= 1<<63 || uint(exp-bid.MinExp128) > bid.MaxExp128-bid.MinExp128 {
+		return compose128Round(neg, hi, lo, exp)
+	}
+	if bid.NativeDPD {
+		x := decimal128(int64(lo))
+		if neg {
+			x = -x // a zero coefficient too: -0
+		}
+		return fromDPD(bid.DPDWithBiasedExp128(dpdWords(x), exp+bid.Bias128))
+	}
+	sign := uint64(0)
+	if neg {
+		sign = bid.UBDSignHi
+	}
+	return UBD128frombits(uint64(int64(exp))<<bid.UBDExpShift|sign, lo)
+}
+
+func compose128Round(neg bool, hi, lo uint64, exp int) decimal128 {
 	r, _ := bid.UBDRound128(neg, bid.Uint128{Hi: hi, Lo: lo}, exp, false, bid.RoundTiesToEven)
 	return fromUBD(r)
 }

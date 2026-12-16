@@ -70,3 +70,9 @@ var (
 	Pow10Recip   = pow10Recip
 	MpPow10Recip = mpPow10Recip
 )
+
+// Compose128Round is Compose's rounding path for decimal128, which the
+// one-word fast path must agree with.
+func Compose128Round(neg bool, hi, lo uint64, exp int) decimal128 {
+	return compose128Round(neg, hi, lo, exp)
+}
