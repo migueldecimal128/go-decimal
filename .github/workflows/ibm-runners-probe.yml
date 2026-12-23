@@ -1,7 +1,7 @@
 # Probe of IBM's GitHub Actions runners for Power and Z (IBM/actionspz#160):
 # what the machines are, whether they have the decimal floating-point
-# hardware our code needs, and how long the parts of a full test run take,
-# before we write the workflow that runs the published vectors (rosetta).
+# hardware our code needs, and how long each part of a full test run takes,
+# the published vectors (rosetta) included.
 #
 # It lives alone on the branch ci-ibm-runners and builds a branch of
 # migueldecimal128/go-decimal named by the input ref (issue66 by default,
@@ -51,7 +51,7 @@ jobs:
             echo "nproc: $(nproc)"
             free -m
             df -h "$RUNNER_TEMP" "$GITHUB_WORKSPACE"
-            grep -m4 -E '^(cpu|revision|model|machine|features|facilities)' /proc/cpuinfo | cut -c1-600
+            grep -E '^(cpu|revision|model|machine|features|facilities)\s*:' /proc/cpuinfo | sort -u | cut -c1-600
             LD_SHOW_AUXV=1 /bin/true | grep HWCAP
             git --version
             echo '```'
@@ -153,8 +153,8 @@ jobs:
           GOEXPERIMENT=decimal,decimalsoft go test -count=1 -run 'Test/decimal.*$' cmd/internal/testdir || rc=1
           echo "| hardware path, testdir, codegen (exit $rc) | $((SECONDS-t0)) s |" >> "$RUNNER_TEMP/times.md"; exit $rc
 
-      # The whole rosetta directory is fetched to time it (Cairo is most of
-      # its 1.1 GB); only the smallest corpus, decTest, is run.
+      # The rosetta corpora: decTest, Intel, FPgen and Cairo (1.2 GB, most
+      # of it Cairo).
       - name: Clone rosetta
         id: rosetta
         continue-on-error: true
@@ -165,26 +165,60 @@ jobs:
           du -sh res/rosetta res/rosetta/* | tee -a "$GITHUB_STEP_SUMMARY"
           echo "| clone rosetta (sparse, depth 1) | $((SECONDS-t0)) s |" >> "$RUNNER_TEMP/times.md"
 
-      - name: decTest vectors
+      # Every corpus, in both modes of TestPublishedVectors: kernel (the
+      # software kernel at every rounding direction) and operators (the
+      # compiled operators, on these targets the DFP hardware, at
+      # TiesToEven), as on the POWER box and the s390x VM; then the DPD
+      # encode and decode vectors. The totals go to the log and the job
+      # summary: each corpus's line (Intel reports as readtest.in), the
+      # TOTAL line, every failing vector and the test's result. The whole
+      # logs are uploaded below.
+      - name: Rosetta vectors
         if: steps.rosetta.outcome == 'success'
         continue-on-error: true
         run: |
           set +e
           cd go/src; export PATH=$PWD/../bin:$PATH
-          export BID_DECTEST_DIR=$GITHUB_WORKSPACE/res/rosetta/dectest
+          R=$GITHUB_WORKSPACE/res/rosetta
+          export BID_DECTEST_DIR=$R/dectest BID_INTEL_READTEST=$R/intel/readtest.in BID_FPGEN_DIR=$R/fptest BID_CAIRO_DIR=$R/cairo
+          mkdir -p "$GITHUB_WORKSPACE/logs"
+          totals() { # log title
+            {
+              echo "### $2"
+              echo '```'
+              grep -E '^ {8}\S.*pass=[0-9]+ +fail=|readtest\.in +pass=|TOTAL|^ {4}vectors_test\.go:[0-9]+: decimal(64|128): pass=|^(--- |ok |FAIL|PASS)' "$1"
+              n=$(grep -c ': FAIL ' "$1")
+              if [ "$n" -gt 0 ]; then
+                echo "failing vectors: $n"
+                grep ': FAIL ' "$1" | head -50
+              fi
+              echo '```'
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+          }
           rc=0
           for mode in kernel operators; do
             t0=$SECONDS
-            GOEXPERIMENT=decimal go test -count=1 -v -timeout 2h internal/bid -run '^TestPublishedVectors$' -args -bid.vectors=$mode > ../../vectors-$mode.log 2>&1; r=$?
-            tail -5 ../../vectors-$mode.log
-            echo "| decTest vectors, $mode (exit $r) | $((SECONDS-t0)) s |" >> "$RUNNER_TEMP/times.md"
+            log=$GITHUB_WORKSPACE/logs/vectors-$mode.log
+            GOEXPERIMENT=decimal go test -count=1 -v -timeout 2h internal/bid -run '^TestPublishedVectors$' -args -bid.vectors=$mode > "$log" 2>&1; r=$?
+            totals "$log" "Rosetta vectors, $mode (exit $r)"
+            echo "| rosetta vectors, $mode (exit $r) | $((SECONDS-t0)) s |" >> "$RUNNER_TEMP/times.md"
             [ $r = 0 ] || rc=1
           done
           t0=$SECONDS
-          GOEXPERIMENT=decimal go test -count=1 -v internal/bid -run '^TestDPDVectors$' | tail -5; r=${PIPESTATUS[0]}
+          log=$GITHUB_WORKSPACE/logs/dpd-vectors.log
+          GOEXPERIMENT=decimal go test -count=1 -v internal/bid -run '^TestDPDVectors$' > "$log" 2>&1; r=$?
+          totals "$log" "DPD vectors (exit $r)"
           echo "| DPD vectors (exit $r) | $((SECONDS-t0)) s |" >> "$RUNNER_TEMP/times.md"
           [ $r = 0 ] || rc=1
           exit $rc
+
+      - name: Upload vector logs
+        if: always() && steps.rosetta.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: vector-logs-${{ matrix.runner }}
+          path: logs/
 
       - name: Times
         if: always()
