@@ -401,6 +401,13 @@ func (s *state) dpdRounding(n *ir.CallExpr, args []*ssa.Value, integral bool, fa
 		if rmc, ok := dpdIntegralRMC[bid.RoundingDirection(mode.AuxInt)]; ok && mode.Op == ssaop.OpConst8 {
 			return s.dpdOut128(n.Type(), s.newValue1I(ssaop.OpDPDRoundToIntegral128, d128, int64(rmc), xn))
 		}
+		if ir.DecimalDPDRoundingField() {
+			// Round05Up, or a direction in a register.
+			if mode.Op == ssaop.OpConst8 {
+				return s.dpdOut128(n.Type(), s.newValue1I(ssaop.OpDPDRoundToIntegralDRN128, d128, int64(dpdDRN[bid.RoundingDirection(mode.AuxInt)]), xn))
+			}
+			return s.dpdOut128(n.Type(), s.newValue2(ssaop.OpDPDRoundToIntegralVarDRN128, d128, s.dpdVarDRN(mode), xn))
+		}
 		return s.rtcall(fallback, true, []*types.Type{n.Type()}, args...)[0]
 	}
 	// DQUA's FRA is y, and between two NaNs it propagates FRA's unless
@@ -479,6 +486,59 @@ func (s *state) dpdArithDir(t *types.Type, op int, x, y, mode *ssa.Value) *ssa.V
 		r = s.newValue3I(ssaop.OpDPDArithVarDRN128, d128, int64(op), s.dpdVarDRN(mode), xn, yn)
 	}
 	return s.dpdOut128(t, r)
+}
+
+// dpdDirOp returns op in the rounding direction mode on a target with
+// rounding fields (ir.DecimalDPDRoundingField): opDRN with the direction's
+// FPSCR[DRN] in auxint for a constant mode, opVar with it in a register
+// otherwise, on the operand x, which is of type t, the result's.
+func (s *state) dpdDirOp(t *types.Type, opDRN, opVar ssaop.Op, x, mode *ssa.Value) *ssa.Value {
+	if mode.Op == ssaop.OpConst8 {
+		return s.newValue1I(opDRN, t, int64(dpdDRN[bid.RoundingDirection(mode.AuxInt)]), x)
+	}
+	return s.newValue2(opVar, t, s.dpdVarDRN(mode), x)
+}
+
+// dpdQuoQuantize returns x / y rounded once, in the rounding direction
+// mode, to the exponent of q, all decimal128, on a target with rounding
+// fields (ir.DecimalDPDRoundingField), or calls fallback, the portable
+// function, with args.
+//
+// The quotient is rounded to the format's precision with Round05Up
+// ("round to prepare for shorter precision"), which leaves an inexact
+// result's last digit neither 0 nor 5, and then quantized to q in mode. A
+// rounding that drops at least one more digit then decides as on the
+// exact quotient: the dropped digits of an inexact quotient are neither
+// zero nor exactly half, and are below, at or above half where the exact
+// quotient's are. So the instructions round once, except where the
+// quotient's exponent is q's and the quotient may be inexact: a quotient
+// of 34 digits, or one at the least exponent, which may have lost digits
+// to underflow. That case, and a NaN result, whose payload the kernel
+// chooses by its own rules, call fallback. A quotient whose exponent is
+// above q's and that is inexact has 34 digits, so quantizing it is
+// invalid, a NaN, as the result does not fit; an exact one is quantized
+// exactly.
+func (s *state) dpdQuoQuantize(n *ir.CallExpr, x, y, q, mode *ssa.Value, fallback *obj.LSym) *ssa.Value {
+	d128 := types.Types[types.TDECIMAL128]
+	i64 := types.Types[types.TINT64]
+	bl := types.Types[types.TBOOL]
+	xn, yn, qn := s.dpdIn128(x), s.dpdIn128(y), s.dpdIn128(q)
+	quo := s.newValue2I(ssaop.OpDPDArithDRN128, d128, 3<<3|int64(dpdDRN[bid.Round05Up]), xn, yn)
+	var r *ssa.Value
+	if mode.Op == ssaop.OpConst8 {
+		r = s.newValue2I(ssaop.OpDPDQuantizeDRN128, d128, int64(dpdDRN[bid.RoundingDirection(mode.AuxInt)]), quo, qn)
+	} else {
+		r = s.newValue3(ssaop.OpDPDQuantizeVarDRN128, d128, s.dpdVarDRN(mode), quo, qn)
+	}
+	e := s.newValue1(ssaop.OpDPDExtractExp128, i64, quo)
+	atQ := s.newValue2(ssaop.OpEq64, bl, e, s.newValue1(ssaop.OpDPDExtractExp128, i64, qn))
+	full := s.newValue2(ssaop.OpEq64, bl, s.newValue1(ssaop.OpDPDCoeffDigitLen128, i64, quo), s.constInt64(i64, 34))
+	least := s.newValue2(ssaop.OpEq64, bl, e, s.constInt64(i64, 0))
+	slow := s.newValue2(ssaop.OpAndB, bl, atQ, s.newValue2(ssaop.OpOrB, bl, full, least))
+	slow = s.newValue2(ssaop.OpOrB, bl, slow, s.newValue1I(ssaop.OpDPDTestDataClass128, bl, 0x03, r))
+	return s.ubdEarlyExit(n.Type(), s.newValue1(ssaop.OpNot, bl, slow), s.dpdOut128(n.Type(), r), func() *ssa.Value {
+		return s.rtcall(fallback, true, []*types.Type{n.Type()}, x, y, q, mode)[0]
+	})
 }
 
 // The internal/bid functions that read a decimal128's DPD bits

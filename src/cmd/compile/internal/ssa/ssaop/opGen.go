@@ -6521,6 +6521,10 @@ const (
 	OpS390XIEXTR
 	OpS390XCUXTR
 	OpS390XArithXTRVar
+	OpS390XFIXTRVar
+	OpS390XLDXTRVar
+	OpS390XCDGTRAVar
+	OpS390XCDLGTRVar
 	OpS390XCXUTR
 	OpS390XCXZT
 	OpS390XCZXT
@@ -7343,6 +7347,14 @@ const (
 	OpDPDQuantizeVarDRN128
 	OpDPDArithDRN128
 	OpDPDArithVarDRN128
+	OpDPDRoundToIntegralDRN128
+	OpDPDRoundToIntegralVarDRN128
+	OpDPDNarrowDRN
+	OpDPDNarrowVarDRN
+	OpDPDFromInt64DRN
+	OpDPDFromInt64VarDRN
+	OpDPDFromUint64DRN
+	OpDPDFromUint64VarDRN
 	OpDPDTestDataClass128
 	OpDPDSameQuantum128
 	OpDPDTestSign128
@@ -107778,9 +107790,10 @@ var OpcodeTable = [...]OpInfo{
 		},
 	},
 	{
-		Name:   "CDGTRA",
-		ArgLen: 1,
-		asm:    s390x.ACDGTRA,
+		Name:    "CDGTRA",
+		AuxType: AuxTypeInt8,
+		ArgLen:  1,
+		asm:     s390x.ACDGTRA,
 		Reg: RegInfo{
 			Inputs: []InputInfo{
 				{0, RegMask{V1: 23551, V2: 0}}, // R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R11 R12 R14
@@ -107805,9 +107818,10 @@ var OpcodeTable = [...]OpInfo{
 		},
 	},
 	{
-		Name:   "CDLGTR",
-		ArgLen: 1,
-		asm:    s390x.ACDLGTR,
+		Name:    "CDLGTR",
+		AuxType: AuxTypeInt8,
+		ArgLen:  1,
+		asm:     s390x.ACDLGTR,
 		Reg: RegInfo{
 			Inputs: []InputInfo{
 				{0, RegMask{V1: 23551, V2: 0}}, // R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R11 R12 R14
@@ -107918,9 +107932,10 @@ var OpcodeTable = [...]OpInfo{
 		},
 	},
 	{
-		Name:   "LDXTR",
-		ArgLen: 1,
-		asm:    s390x.ALDXTR,
+		Name:    "LDXTR",
+		AuxType: AuxTypeInt8,
+		ArgLen:  1,
+		asm:     s390x.ALDXTR,
 		Reg: RegInfo{
 			Inputs: []InputInfo{
 				{0, RegMask{V1: 2190433320960, V2: 0}}, // P0 P1 P4 P5 P8 P9 P12 P13
@@ -108118,6 +108133,62 @@ var OpcodeTable = [...]OpInfo{
 			},
 			Outputs: []OutputInfo{
 				{0, RegMask{V1: 2190433320960, V2: 0}}, // P0 P1 P4 P5 P8 P9 P12 P13
+			},
+		},
+	},
+	{
+		Name:        "FIXTRVar",
+		ArgLen:      2,
+		unsafePoint: true,
+		Reg: RegInfo{
+			Inputs: []InputInfo{
+				{1, RegMask{V1: 2190433320960, V2: 0}}, // P0 P1 P4 P5 P8 P9 P12 P13
+				{0, RegMask{V1: 23550, V2: 0}},         // R1 R2 R3 R4 R5 R6 R7 R8 R9 R11 R12 R14
+			},
+			Outputs: []OutputInfo{
+				{0, RegMask{V1: 2190433320960, V2: 0}}, // P0 P1 P4 P5 P8 P9 P12 P13
+			},
+		},
+	},
+	{
+		Name:        "LDXTRVar",
+		ArgLen:      2,
+		unsafePoint: true,
+		Reg: RegInfo{
+			Inputs: []InputInfo{
+				{1, RegMask{V1: 2190433320960, V2: 0}}, // P0 P1 P4 P5 P8 P9 P12 P13
+				{0, RegMask{V1: 23550, V2: 0}},         // R1 R2 R3 R4 R5 R6 R7 R8 R9 R11 R12 R14
+			},
+			Outputs: []OutputInfo{
+				{0, RegMask{V1: 2190433320960, V2: 0}}, // P0 P1 P4 P5 P8 P9 P12 P13
+			},
+		},
+	},
+	{
+		Name:        "CDGTRAVar",
+		ArgLen:      2,
+		unsafePoint: true,
+		Reg: RegInfo{
+			Inputs: []InputInfo{
+				{0, RegMask{V1: 23550, V2: 0}}, // R1 R2 R3 R4 R5 R6 R7 R8 R9 R11 R12 R14
+				{1, RegMask{V1: 23551, V2: 0}}, // R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R11 R12 R14
+			},
+			Outputs: []OutputInfo{
+				{0, RegMask{V1: 4294901760, V2: 0}}, // F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15
+			},
+		},
+	},
+	{
+		Name:        "CDLGTRVar",
+		ArgLen:      2,
+		unsafePoint: true,
+		Reg: RegInfo{
+			Inputs: []InputInfo{
+				{0, RegMask{V1: 23550, V2: 0}}, // R1 R2 R3 R4 R5 R6 R7 R8 R9 R11 R12 R14
+				{1, RegMask{V1: 23551, V2: 0}}, // R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R11 R12 R14
+			},
+			Outputs: []OutputInfo{
+				{0, RegMask{V1: 4294901760, V2: 0}}, // F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15
 			},
 		},
 	},
@@ -116747,6 +116818,50 @@ var OpcodeTable = [...]OpInfo{
 		Name:    "DPDArithVarDRN128",
 		AuxType: AuxTypeInt8,
 		ArgLen:  3,
+		Generic: true,
+	},
+	{
+		Name:    "DPDRoundToIntegralDRN128",
+		AuxType: AuxTypeInt8,
+		ArgLen:  1,
+		Generic: true,
+	},
+	{
+		Name:    "DPDRoundToIntegralVarDRN128",
+		ArgLen:  2,
+		Generic: true,
+	},
+	{
+		Name:    "DPDNarrowDRN",
+		AuxType: AuxTypeInt8,
+		ArgLen:  1,
+		Generic: true,
+	},
+	{
+		Name:    "DPDNarrowVarDRN",
+		ArgLen:  2,
+		Generic: true,
+	},
+	{
+		Name:    "DPDFromInt64DRN",
+		AuxType: AuxTypeInt8,
+		ArgLen:  1,
+		Generic: true,
+	},
+	{
+		Name:    "DPDFromInt64VarDRN",
+		ArgLen:  2,
+		Generic: true,
+	},
+	{
+		Name:    "DPDFromUint64DRN",
+		AuxType: AuxTypeInt8,
+		ArgLen:  1,
+		Generic: true,
+	},
+	{
+		Name:    "DPDFromUint64VarDRN",
+		ArgLen:  2,
 		Generic: true,
 	},
 	{

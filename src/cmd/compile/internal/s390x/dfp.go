@@ -114,6 +114,30 @@ func dfpGenValue(s *ssagen.State, v *ssa.Value) {
 		p.To = reg(high(v))
 		p = s.Prog(s390x.ASRNMT)
 		p.From = constant(0)
+	case ssaop.OpS390XFIXTRVar, ssaop.OpS390XLDXTRVar, ssaop.OpS390XCDGTRAVar, ssaop.OpS390XCDLGTRVar:
+		// As ArithXTRVar: the instruction follows the FPC's DFP rounding
+		// mode (M3 0), set from arg0 before and 0 again after.
+		p := s.Prog(s390x.ASRNMT)
+		p.From = obj.Addr{Type: obj.TYPE_MEM, Reg: v.Args[0].Reg()}
+		switch v.Op {
+		case ssaop.OpS390XFIXTRVar, ssaop.OpS390XLDXTRVar:
+			p = s.Prog(s390x.AFIXTR)
+			if v.Op == ssaop.OpS390XLDXTRVar {
+				p.As = s390x.ALDXTR
+			}
+			p.Reg = high(v.Args[1])
+			p.To = reg(high(v))
+		default:
+			p = s.Prog(s390x.ACDGTRA)
+			if v.Op == ssaop.OpS390XCDLGTRVar {
+				p.As = s390x.ACDLGTR
+			}
+			p.Reg = v.Args[1].Reg()
+			p.To = reg(v.Reg())
+		}
+		p.From = constant(0)
+		p = s.Prog(s390x.ASRNMT)
+		p.From = constant(0)
 	case ssaop.OpS390XCDTR:
 		p := s.Prog(v.Op.Asm())
 		p.From = reg(v.Args[0].Reg())
@@ -123,9 +147,14 @@ func dfpGenValue(s *ssagen.State, v *ssa.Value) {
 		p.From = reg(high(v.Args[0]))
 		p.To = reg(high(v.Args[1]))
 	case ssaop.OpS390XCDGTRA, ssaop.OpS390XCGDTR, ssaop.OpS390XCDLGTR, ssaop.OpS390XCLGDTR:
-		m := int64(dfpTiesToEven)
-		if v.Op == ssaop.OpS390XCGDTR || v.Op == ssaop.OpS390XCLGDTR {
+		// CDGTRA and CDLGTR take the rounding method in auxint, 0 for
+		// ties to even.
+		m := v.AuxInt
+		switch {
+		case v.Op == ssaop.OpS390XCGDTR || v.Op == ssaop.OpS390XCLGDTR:
 			m = dfpTowardZero
+		case m == 0:
+			m = dfpTiesToEven
 		}
 		p := s.Prog(v.Op.Asm())
 		p.From = constant(m)
@@ -137,8 +166,13 @@ func dfpGenValue(s *ssagen.State, v *ssa.Value) {
 		p.Reg = v.Args[0].Reg()
 		p.To = reg(high(v))
 	case ssaop.OpS390XLDXTR:
+		// The rounding method in auxint, 0 for ties to even.
+		m := v.AuxInt
+		if m == 0 {
+			m = dfpTiesToEven
+		}
 		p := s.Prog(v.Op.Asm())
-		p.From = constant(dfpTiesToEven)
+		p.From = constant(m)
 		p.Reg = high(v.Args[0])
 		p.To = reg(high(v))
 	case ssaop.OpS390XCXGTR:

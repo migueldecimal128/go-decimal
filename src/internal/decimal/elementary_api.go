@@ -212,6 +212,13 @@ func LdexpDir[D Decimal](frac D, exp int, rd RoundingDirection) D {
 		return D(BID64frombits(format64.scaleBDec(unpack64(b), int64(exp)).pack64Dir(rd.direction())))
 	}
 	x := decimal128(frac)
+	if bid.NativeDPD {
+		// Exact, and so the same in every direction, when the exponent is
+		// in range: as scaleB128.
+		if r, ok := bid.DPDScaleB128(dpdWords(x), exp); ok {
+			return D(fromDPD(r))
+		}
+	}
 	if isNaN128(x) {
 		return D(nanResult128(x, x))
 	}

@@ -641,6 +641,20 @@ var genericOps = []opData{
 	// again after.
 	{name: "DPDArithDRN128", argLength: 2, aux: "Int8"},
 	{name: "DPDArithVarDRN128", argLength: 3, aux: "Int8"},
+	// DPDRoundToIntegral128, DPDNarrow, DPDFromInt64 and DPDFromUint64 in
+	// the rounding direction auxint encodes as FPSCR[DRN], or, for the
+	// VarDRN forms (the operand arg1), in arg0 shifted left 32, as
+	// DPDQuantizeDRN128 and DPDQuantizeVarDRN128 take it; on a target whose
+	// instructions take any direction in a field of their own
+	// (ir.DecimalDPDRoundingField).
+	{name: "DPDRoundToIntegralDRN128", argLength: 1, aux: "Int8"},
+	{name: "DPDRoundToIntegralVarDRN128", argLength: 2},
+	{name: "DPDNarrowDRN", argLength: 1, aux: "Int8", typ: "UInt64"},
+	{name: "DPDNarrowVarDRN", argLength: 2, typ: "UInt64"},
+	{name: "DPDFromInt64DRN", argLength: 1, aux: "Int8", typ: "UInt64"},
+	{name: "DPDFromInt64VarDRN", argLength: 2, typ: "UInt64"},
+	{name: "DPDFromUint64DRN", argLength: 1, aux: "Int8", typ: "UInt64"},
+	{name: "DPDFromUint64VarDRN", argLength: 2, typ: "UInt64"},
 	// Whether arg0 is in one of the data classes auxint selects, as the DCM
 	// of DFP Test Data Class (Power ISA v3.1C, Book I, section 5.6.3): 0x20
 	// zero, 0x10 subnormal, 0x08 normal, 0x04 infinity, 0x02 quiet NaN,

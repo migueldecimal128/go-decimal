@@ -483,6 +483,44 @@ func AddVarDirection128(x, y decimal128, d decimal.RoundingDirection) decimal128
 	return d.Add(x, y)
 }
 
+// On linux/s390x RoundingDirection's ToIntegral, conversions to decimal64
+// and QuoQuantize take the direction in the instruction's M3 or M4
+// field, 8 + DRN, or set the FPC's DFP rounding mode around it.
+func ToIntegral05Up128(x decimal128) decimal128 {
+	// s390x:"FIXTR [$]15," -"SRNMT" -"CALL"
+	return decimal.Round05Up.ToIntegral(x)
+}
+
+func ToIntegralVarDirection128(x decimal128, d decimal.RoundingDirection) decimal128 {
+	// s390x:"SRNMT [(]R[0-9]+[)]" "FIXTR [$]0," "SRNMT [$]0" -"CALL"
+	return d.ToIntegral(x)
+}
+
+func NarrowTowardPositive(x decimal128) decimal64 {
+	// s390x:"LDXTR [$]10," -"SRNMT"
+	return decimal.RoundTowardPositive.Decimal64FromDecimal128(x)
+}
+
+func NarrowVarDirection(x decimal128, d decimal.RoundingDirection) decimal64 {
+	// s390x:"SRNMT [(]R[0-9]+[)]" "LDXTR [$]0," "SRNMT [$]0"
+	return d.Decimal64FromDecimal128(x)
+}
+
+func FromInt64TowardNegative(n int64) decimal64 {
+	// s390x:"CDGTRA [$]11," -"SRNMT" -"CALL"
+	return decimal.RoundTowardNegative.Decimal64FromInt64(n)
+}
+
+func FromUint64VarDirection(n uint64, d decimal.RoundingDirection) decimal64 {
+	// s390x:"SRNMT [(]R[0-9]+[)]" "CDLGTR [$]0," "SRNMT [$]0" -"CALL"
+	return d.Decimal64FromUint64(n)
+}
+
+func QuoQuantizeTiesToAway128(x, y, q decimal128) decimal128 {
+	// s390x:"DXTRA [$]15," "QAXTR [$]12," "ESXTR" -"SRNMT"
+	return decimal.RoundTiesToAway.QuoQuantize(x, y, q)
+}
+
 // On linux/ppc64le the sign operations on a decimal128 are the
 // Floating-Point Move instructions on its high word.
 func Abs128(x decimal128) decimal128 {

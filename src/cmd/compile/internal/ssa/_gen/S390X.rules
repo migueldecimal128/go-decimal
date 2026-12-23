@@ -385,6 +385,16 @@
 // The direction comes as FPSCR[DRN] shifted left 32, and the FPC's DFP
 // rounding mode has the same codes.
 (DPDQuantizeVarDRN128 r x y) => (QAXTRVar (SRDconst <typ.UInt64> [32] r) x y)
+// Integral rounding and the conversions to decimal64 in a direction:
+// the M3 rounding method 8 + DRN, or the FPC's DFP rounding mode.
+(DPDRoundToIntegralDRN128 [m] x) && ssa.S390XDRNRounding(m) >= 0 => (FIXTR [ssa.S390XDRNRounding(m)] x)
+(DPDRoundToIntegralVarDRN128 r x) => (FIXTRVar (SRDconst <typ.UInt64> [32] r) x)
+(DPDNarrowDRN [m] x) && ssa.S390XDRNRounding(m) >= 0 => (LGDR (PairWord <typ.Float64> [0] (LDXTR <x.Type> [ssa.S390XDRNRounding(m)] x)))
+(DPDNarrowVarDRN r x) => (LGDR (PairWord <typ.Float64> [0] (LDXTRVar <x.Type> (SRDconst <typ.UInt64> [32] r) x)))
+(DPDFromInt64DRN [m] x) && ssa.S390XDRNRounding(m) >= 0 => (LGDR (CDGTRA [ssa.S390XDRNRounding(m)] x))
+(DPDFromInt64VarDRN r x) => (LGDR (CDGTRAVar (SRDconst <typ.UInt64> [32] r) x))
+(DPDFromUint64DRN [m] x) && ssa.S390XDRNRounding(m) >= 0 => (LGDR (CDLGTR [ssa.S390XDRNRounding(m)] x))
+(DPDFromUint64VarDRN r x) => (LGDR (CDLGTRVar (SRDconst <typ.UInt64> [32] r) x))
 (DPDTestDataClass128 [m] x) && ssa.S390XDataClassMask(m) >= 0 => (LOCGR {s390x.NotEqual} (MOVDconst [0]) (MOVDconst [1]) (TDCXT [ssa.S390XDataClassMask(m)] x))
 (DPDTestSign128 x) => (LOCGR {s390x.NotEqual} (MOVDconst [0]) (MOVDconst [1]) (TDCXT [ssa.S390XNegativeClasses] x))
 (DPDSameQuantum128 x y) => (LOCGR {s390x.Equal} (MOVDconst [0]) (MOVDconst [1]) (CEXTR x y))

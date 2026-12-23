@@ -638,6 +638,17 @@ func compose64(neg bool, hi, lo uint64, exp int, mode bid.RoundingDirection) dec
 	return BID64frombits(b)
 }
 func compose128(neg bool, hi, lo uint64, exp int, mode bid.RoundingDirection) decimal128 {
+	if bid.NativeDPD && hi == 0 && lo < 1<<63 {
+		// DFP Convert From Fixed, exact for an int64, and Insert Biased
+		// Exponent when exp is in range: exact, and so the same in every
+		// direction.
+		if r, ok := bid.DPDScaleB128(dpdWords(decimal128(int64(lo))), exp); ok {
+			if neg {
+				r.Hi |= bid.SignMask128Hi
+			}
+			return fromDPD(r)
+		}
+	}
 	r, _ := bid.UBDRound128(neg, bid.Uint128{Hi: hi, Lo: lo}, exp, false, mode)
 	return fromUBD(r)
 }

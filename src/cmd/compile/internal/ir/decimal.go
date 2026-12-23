@@ -29,6 +29,15 @@ func DecimalDPD() bool { return types.DecimalDFP() }
 // only signed conversions, so ppc64le offsets the operand by 2^63 or 2^64.
 func DecimalDPDUnsigned() bool { return DecimalDPD() && buildcfg.GOARCH == "s390x" }
 
+// DecimalDPDRoundingField reports whether every DFP instruction of a
+// DecimalDPD target that rounds takes any rounding direction in a field
+// of its own: z/Architecture's M3 or M4 rounding method (floating-point
+// extension facility, z196), with the eight methods 8 to 15, or the FPC's
+// DFP rounding mode for method 0. POWER's Round To FP Integer and
+// Quantize encode only some directions, and its other instructions round
+// by FPSCR[DRN] alone.
+func DecimalDPDRoundingField() bool { return DecimalDPD() && buildcfg.GOARCH == "s390x" }
+
 // SoftwareDecimalFastPaths reports whether the target, whose decimals are
 // in software, has the inline integer fast paths: the compiler writes the
 // fast paths of -d=decimalinline at the call site, for decimal64 (XBD) and
