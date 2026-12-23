@@ -452,10 +452,10 @@ func init() {
 		{name: "CDLGTR", argLength: 1, reg: gpfp, asm: "CDLGTR", typ: "Float64"},                   // uint64 arg0 to decimal64, ties to even
 		{name: "CLGDTR", argLength: 1, reg: fpgp, asm: "CLGDTR", clobberFlags: true},               // decimal64 arg0 to uint64, toward zero; saturating, NaN and negatives give 0
 
-		{name: "AXTRA", argLength: 2, reg: dfpPPP, asm: "AXTRA", clobberFlags: true},                                                              // decimal128 arg0 + arg1
-		{name: "SXTRA", argLength: 2, reg: dfpPPP, asm: "SXTRA", clobberFlags: true},                                                              // decimal128 arg0 - arg1
-		{name: "MXTRA", argLength: 2, reg: dfpPPP, asm: "MXTRA"},                                                                                  // decimal128 arg0 * arg1
-		{name: "DXTRA", argLength: 2, reg: dfpPPP, asm: "DXTRA"},                                                                                  // decimal128 arg0 / arg1
+		{name: "AXTRA", argLength: 2, reg: dfpPPP, asm: "AXTRA", aux: "Int8", clobberFlags: true},                                                 // decimal128 arg0 + arg1; auxint the M4 rounding method, 0 for ties to even
+		{name: "SXTRA", argLength: 2, reg: dfpPPP, asm: "SXTRA", aux: "Int8", clobberFlags: true},                                                 // decimal128 arg0 - arg1; auxint the M4 rounding method, 0 for ties to even
+		{name: "MXTRA", argLength: 2, reg: dfpPPP, asm: "MXTRA", aux: "Int8"},                                                                     // decimal128 arg0 * arg1; auxint the M4 rounding method, 0 for ties to even
+		{name: "DXTRA", argLength: 2, reg: dfpPPP, asm: "DXTRA", aux: "Int8"},                                                                     // decimal128 arg0 / arg1; auxint the M4 rounding method, 0 for ties to even
 		{name: "CXTR", argLength: 2, reg: dfpPPflg, asm: "CXTR", typ: "Flags"},                                                                    // compare decimal128 arg0 to arg1
 		{name: "LXDTR", argLength: 1, reg: dfpFP, asm: "LXDTR"},                                                                                   // decimal64 arg0 to decimal128, exactly
 		{name: "LDXTR", argLength: 1, reg: dfpPP, asm: "LDXTR"},                                                                                   // decimal128 arg0 to decimal64, ties to even, in the high register of the result
@@ -472,6 +472,11 @@ func init() {
 		{name: "ESXTR", argLength: 1, reg: dfpPG, asm: "ESXTR"},                                                                                   // the number of significant digits of arg0, or -1, -2, -3 as EEXTR
 		{name: "IEXTR", argLength: 2, reg: dfpGPP, asm: "IEXTR"},                                                                                  // arg1 with the biased exponent arg0
 		{name: "CUXTR", argLength: 1, reg: regInfo{inputs: []regMask{pairReg}, outputs: []regMask{r2, r3}}, asm: "CUXTR", typ: "(UInt64,UInt64)"}, // the rightmost 32 digits of arg0 in unsigned packed decimal, (high, low) in the pair R2:R3
+
+		// AXTRA, SXTRA, MXTRA or DXTRA, as auxint (0 to 3) selects, on arg1 and
+		// arg2, rounding by the FPC DFP rounding mode set from arg0 (SRNMT)
+		// before it and 0 again after; an unsafe point, as QAXTRVar.
+		{name: "ArithXTRVar", argLength: 3, reg: regInfo{inputs: []regMask{ptr, pairReg, pairReg}, outputs: []regMask{pairReg}}, aux: "Int8", clobberFlags: true, unsafePoint: true},
 
 		{name: "CXUTR", argLength: 2, reg: regInfo{inputs: []regMask{r2, r3}, outputs: []regMask{pairReg}}, asm: "CXUTR"},                  // decimal128, quantum one, from the 32 unsigned packed decimal digits in R2:R3 (arg0 high, arg1 low)
 		{name: "CXZT", argLength: 2, reg: regInfo{inputs: []regMask{ptr}, outputs: []regMask{pairReg}}, asm: "CXZT", faultOnNilArg0: true}, // decimal128, quantum one, from the 32 unsigned zoned (ASCII) digits at arg0; arg1 = mem

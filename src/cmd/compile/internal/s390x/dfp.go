@@ -92,11 +92,28 @@ func dfpGenValue(s *ssagen.State, v *ssa.Value) {
 		p.AddRestSourceReg(v.Args[0].Reg())
 		p.To = reg(v.Reg())
 	case ssaop.OpS390XAXTRA, ssaop.OpS390XSXTRA, ssaop.OpS390XMXTRA, ssaop.OpS390XDXTRA:
+		// The rounding method in auxint, 0 for ties to even.
+		m := v.AuxInt
+		if m == 0 {
+			m = dfpTiesToEven
+		}
 		p := s.Prog(v.Op.Asm())
-		p.From = constant(dfpTiesToEven)
+		p.From = constant(m)
 		p.Reg = high(v.Args[1])
 		p.AddRestSourceReg(high(v.Args[0]))
 		p.To = reg(high(v))
+	case ssaop.OpS390XArithXTRVar:
+		// The FPC's DFP rounding mode from arg0's bits 61-63, the
+		// operation following the mode (M4 0), and the mode 0 again.
+		p := s.Prog(s390x.ASRNMT)
+		p.From = obj.Addr{Type: obj.TYPE_MEM, Reg: v.Args[0].Reg()}
+		p = s.Prog([...]obj.As{s390x.AAXTRA, s390x.ASXTRA, s390x.AMXTRA, s390x.ADXTRA}[v.AuxInt])
+		p.From = constant(0)
+		p.Reg = high(v.Args[2])
+		p.AddRestSourceReg(high(v.Args[1]))
+		p.To = reg(high(v))
+		p = s.Prog(s390x.ASRNMT)
+		p.From = constant(0)
 	case ssaop.OpS390XCDTR:
 		p := s.Prog(v.Op.Asm())
 		p.From = reg(v.Args[0].Reg())

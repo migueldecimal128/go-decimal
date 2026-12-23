@@ -6520,6 +6520,7 @@ const (
 	OpS390XESXTR
 	OpS390XIEXTR
 	OpS390XCUXTR
+	OpS390XArithXTRVar
 	OpS390XCXUTR
 	OpS390XCXZT
 	OpS390XCZXT
@@ -107832,6 +107833,7 @@ var OpcodeTable = [...]OpInfo{
 	},
 	{
 		Name:         "AXTRA",
+		AuxType:      AuxTypeInt8,
 		ArgLen:       2,
 		ClobberFlags: true,
 		asm:          s390x.AAXTRA,
@@ -107847,6 +107849,7 @@ var OpcodeTable = [...]OpInfo{
 	},
 	{
 		Name:         "SXTRA",
+		AuxType:      AuxTypeInt8,
 		ArgLen:       2,
 		ClobberFlags: true,
 		asm:          s390x.ASXTRA,
@@ -107861,9 +107864,10 @@ var OpcodeTable = [...]OpInfo{
 		},
 	},
 	{
-		Name:   "MXTRA",
-		ArgLen: 2,
-		asm:    s390x.AMXTRA,
+		Name:    "MXTRA",
+		AuxType: AuxTypeInt8,
+		ArgLen:  2,
+		asm:     s390x.AMXTRA,
 		Reg: RegInfo{
 			Inputs: []InputInfo{
 				{0, RegMask{V1: 2190433320960, V2: 0}}, // P0 P1 P4 P5 P8 P9 P12 P13
@@ -107875,9 +107879,10 @@ var OpcodeTable = [...]OpInfo{
 		},
 	},
 	{
-		Name:   "DXTRA",
-		ArgLen: 2,
-		asm:    s390x.ADXTRA,
+		Name:    "DXTRA",
+		AuxType: AuxTypeInt8,
+		ArgLen:  2,
+		asm:     s390x.ADXTRA,
 		Reg: RegInfo{
 			Inputs: []InputInfo{
 				{0, RegMask{V1: 2190433320960, V2: 0}}, // P0 P1 P4 P5 P8 P9 P12 P13
@@ -108096,6 +108101,23 @@ var OpcodeTable = [...]OpInfo{
 			Outputs: []OutputInfo{
 				{0, RegMask{V1: 4, V2: 0}}, // R2
 				{1, RegMask{V1: 8, V2: 0}}, // R3
+			},
+		},
+	},
+	{
+		Name:         "ArithXTRVar",
+		AuxType:      AuxTypeInt8,
+		ArgLen:       3,
+		ClobberFlags: true,
+		unsafePoint:  true,
+		Reg: RegInfo{
+			Inputs: []InputInfo{
+				{1, RegMask{V1: 2190433320960, V2: 0}}, // P0 P1 P4 P5 P8 P9 P12 P13
+				{2, RegMask{V1: 2190433320960, V2: 0}}, // P0 P1 P4 P5 P8 P9 P12 P13
+				{0, RegMask{V1: 23550, V2: 0}},         // R1 R2 R3 R4 R5 R6 R7 R8 R9 R11 R12 R14
+			},
+			Outputs: []OutputInfo{
+				{0, RegMask{V1: 2190433320960, V2: 0}}, // P0 P1 P4 P5 P8 P9 P12 P13
 			},
 		},
 	},

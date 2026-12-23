@@ -243,13 +243,15 @@ func initIntrinsics(cfg *intrinsicBuildConfig) {
 			return s.dpdRounding(n, []*ssa.Value{args[2], args[3], args[0]}, false, fallback)
 		}, sys.ArchPPC64LE, sys.ArchS390X)
 	// RoundingDirection's Add, Sub, Mul and Quo on decimal128 are the
-	// operators' instructions with FPSCR[DRN] set to the receiver's
-	// direction: (rd, dict, x, y) again.
+	// operators' instructions in the receiver's direction: with FPSCR[DRN]
+	// set on ppc64le, and on s390x with the direction in the instruction's
+	// rounding field, or in the FPC's DFP rounding mode when it is not a
+	// constant. (rd, dict, x, y) again.
 	for op, name := range []string{"Add", "Sub", "Mul", "Quo"} {
 		addDPD("math/decimal", "RoundingDirection."+name+"[go.shape.decimal128]",
 			func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
 				return s.dpdArithDir(n.Type(), op, args[2], args[3], args[0])
-			}, sys.ArchPPC64LE)
+			}, sys.ArchPPC64LE, sys.ArchS390X)
 	}
 
 	// On the DPD targets, the class predicates, sameQuantum and the finite

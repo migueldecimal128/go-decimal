@@ -227,6 +227,10 @@ func RewriteValue(v *ssa.Value) bool {
 		return rewriteValue_OpDPDAdd128(v)
 	case ssaop.OpDPDAdd64:
 		return rewriteValue_OpDPDAdd64(v)
+	case ssaop.OpDPDArithDRN128:
+		return rewriteValue_OpDPDArithDRN128(v)
+	case ssaop.OpDPDArithVarDRN128:
+		return rewriteValue_OpDPDArithVarDRN128(v)
 	case ssaop.OpDPDCoeffDigitLen128:
 		return rewriteValue_OpDPDCoeffDigitLen128(v)
 	case ssaop.OpDPDCopysignWord:
@@ -1763,6 +1767,93 @@ func rewriteValue_OpDPDAdd64(v *ssa.Value) bool {
 		v2.AddArg(y)
 		v0.AddArg2(v1, v2)
 		v.AddArg(v0)
+		return true
+	}
+}
+func rewriteValue_OpDPDArithDRN128(v *ssa.Value) bool {
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	// match: (DPDArithDRN128 [m] x y)
+	// cond: m>>3 == 0
+	// result: (AXTRA [ssa.S390XDRNRounding(m&7)] x y)
+	for {
+		m := ssa.AuxIntToInt8(v.AuxInt)
+		x := v_0
+		y := v_1
+		if !(m>>3 == 0) {
+			break
+		}
+		v.Reset(ssaop.OpS390XAXTRA)
+		v.AuxInt = ssa.Int8ToAuxInt(ssa.S390XDRNRounding(m & 7))
+		v.AddArg2(x, y)
+		return true
+	}
+	// match: (DPDArithDRN128 [m] x y)
+	// cond: m>>3 == 1
+	// result: (SXTRA [ssa.S390XDRNRounding(m&7)] x y)
+	for {
+		m := ssa.AuxIntToInt8(v.AuxInt)
+		x := v_0
+		y := v_1
+		if !(m>>3 == 1) {
+			break
+		}
+		v.Reset(ssaop.OpS390XSXTRA)
+		v.AuxInt = ssa.Int8ToAuxInt(ssa.S390XDRNRounding(m & 7))
+		v.AddArg2(x, y)
+		return true
+	}
+	// match: (DPDArithDRN128 [m] x y)
+	// cond: m>>3 == 2
+	// result: (MXTRA [ssa.S390XDRNRounding(m&7)] x y)
+	for {
+		m := ssa.AuxIntToInt8(v.AuxInt)
+		x := v_0
+		y := v_1
+		if !(m>>3 == 2) {
+			break
+		}
+		v.Reset(ssaop.OpS390XMXTRA)
+		v.AuxInt = ssa.Int8ToAuxInt(ssa.S390XDRNRounding(m & 7))
+		v.AddArg2(x, y)
+		return true
+	}
+	// match: (DPDArithDRN128 [m] x y)
+	// cond: m>>3 == 3
+	// result: (DXTRA [ssa.S390XDRNRounding(m&7)] x y)
+	for {
+		m := ssa.AuxIntToInt8(v.AuxInt)
+		x := v_0
+		y := v_1
+		if !(m>>3 == 3) {
+			break
+		}
+		v.Reset(ssaop.OpS390XDXTRA)
+		v.AuxInt = ssa.Int8ToAuxInt(ssa.S390XDRNRounding(m & 7))
+		v.AddArg2(x, y)
+		return true
+	}
+	return false
+}
+func rewriteValue_OpDPDArithVarDRN128(v *ssa.Value) bool {
+	v_2 := v.Args[2]
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	b := v.Block
+	typ := &b.Func.Config.Types
+	// match: (DPDArithVarDRN128 [k] r x y)
+	// result: (ArithXTRVar [k] (SRDconst <typ.UInt64> [32] r) x y)
+	for {
+		k := ssa.AuxIntToInt8(v.AuxInt)
+		r := v_0
+		x := v_1
+		y := v_2
+		v.Reset(ssaop.OpS390XArithXTRVar)
+		v.AuxInt = ssa.Int8ToAuxInt(k)
+		v0 := b.NewValue0(v.Pos, ssaop.OpS390XSRDconst, typ.UInt64)
+		v0.AuxInt = ssa.Uint8ToAuxInt(32)
+		v0.AddArg(r)
+		v.AddArg3(v0, x, y)
 		return true
 	}
 }

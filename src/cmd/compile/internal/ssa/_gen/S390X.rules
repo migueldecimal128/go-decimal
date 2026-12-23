@@ -360,6 +360,15 @@
 (DPDSub128 x y) => (SXTRA x y)
 (DPDMul128 x y) => (MXTRA x y)
 (DPDDiv128 x y) => (DXTRA x y)
+// RoundingDirection's Add, Sub, Mul and Quo: the operation in auxint's
+// bits 4:3 and the direction as FPSCR[DRN] in its bits 2:0, which the
+// instruction's M4 field takes as 8 + DRN (S390XDRNRounding); a variable
+// direction sets the FPC's DFP rounding mode, which has the same codes.
+(DPDArithDRN128 [m] x y) && m>>3 == 0 => (AXTRA [ssa.S390XDRNRounding(m&7)] x y)
+(DPDArithDRN128 [m] x y) && m>>3 == 1 => (SXTRA [ssa.S390XDRNRounding(m&7)] x y)
+(DPDArithDRN128 [m] x y) && m>>3 == 2 => (MXTRA [ssa.S390XDRNRounding(m&7)] x y)
+(DPDArithDRN128 [m] x y) && m>>3 == 3 => (DXTRA [ssa.S390XDRNRounding(m&7)] x y)
+(DPDArithVarDRN128 [k] r x y) => (ArithXTRVar [k] (SRDconst <typ.UInt64> [32] r) x y)
 (DPDEq128 x y) => (LOCGR {s390x.Equal} (MOVDconst [0]) (MOVDconst [1]) (CXTR x y))
 (DPDLess128 x y) => (LOCGR {s390x.Less} (MOVDconst [0]) (MOVDconst [1]) (CXTR x y))
 (DPDLeq128 x y) => (LOCGR {s390x.LessOrEqual} (MOVDconst [0]) (MOVDconst [1]) (CXTR x y))
