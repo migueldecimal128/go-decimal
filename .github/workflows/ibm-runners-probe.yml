@@ -1,0 +1,192 @@
+# Probe of IBM's GitHub Actions runners for Power and Z (IBM/actionspz#160):
+# what the machines are, whether they have the decimal floating-point
+# hardware our code needs, and how long the parts of a full test run take,
+# before we write the workflow that runs the published vectors (rosetta).
+#
+# It lives alone on the branch ci-ibm-runners and builds a branch of
+# migueldecimal128/go-decimal named by the input ref (issue66 by default,
+# which holds the ppc64le and s390x work). Every step reports its time in
+# the job summary. Test steps go on after a failure so that one run
+# measures everything; the build does not.
+
+name: IBM runners probe
+
+on:
+  push:
+    branches: [ci-ibm-runners]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch of migueldecimal128/go-decimal to build and test
+        default: issue66
+
+concurrency:
+  group: ibm-runners-probe
+  cancel-in-progress: true
+
+env:
+  REF: ${{ inputs.ref || 'issue66' }}
+  GO_BOOTSTRAP: go1.27.5 # make.bash needs Go 1.26.0 or later
+  RESOURCES: https://github.com/migueldecimal128/decimal128-resources.git
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-26.04-ppc64le-p10, ubuntu-26.04-s390x]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Machine
+        run: |
+          {
+            echo "## ${{ matrix.runner }}"
+            echo '```'
+            uname -a
+            grep PRETTY_NAME /etc/os-release
+            echo "nproc: $(nproc)"
+            free -m
+            df -h "$RUNNER_TEMP" "$GITHUB_WORKSPACE"
+            grep -m4 -E '^(cpu|revision|model|machine|features|facilities)' /proc/cpuinfo | cut -c1-600
+            LD_SHOW_AUXV=1 /bin/true | grep HWCAP
+            git --version
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # The decimal floating-point hardware. ppc64le: AT_HWCAP dfp (POWER6
+      # and later); AT_HWCAP2 arch_3_1 says POWER10. s390x: the STFLE
+      # facility bits our code uses, from the instruction inventory of the
+      # s390x work order: 37 floating-point extension, 41 floating-point-
+      # support enhancement (SRNMT, LDGR, LGDR), 42 and 43 decimal floating
+      # point, 48 DFP zoned conversion (CXZT), 80 DFP packed conversion,
+      # 129 vector (XPD to DPD by VX).
+      - name: Decimal floating-point hardware
+        run: |
+          case "$(uname -m)" in
+          ppc64le)
+            # glibc prints the words as flag names or as hex, by version.
+            auxv=$(LD_SHOW_AUXV=1 /bin/true)
+            has() { # word name bit
+              local v
+              v=$(awk -v w="AT_$1:" '$1 == w { $1 = ""; print }' <<<"$auxv")
+              if [[ $v =~ ^\ *0x ]]; then (( v & $3 )); else [[ " $v " == *" $2 "* ]]; fi
+            }
+            has HWCAP dfp 0x400 || { echo "FAIL: no dfp in AT_HWCAP" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; }
+            has HWCAP2 arch_3_1 0x40000 || echo "note: AT_HWCAP2 has no arch_3_1 (not POWER10)" | tee -a "$GITHUB_STEP_SUMMARY"
+            ;;
+          s390x)
+            fac=" $(grep -m1 '^facilities' /proc/cpuinfo | cut -d: -f2) "
+            missing=
+            for f in 37 41 42 43 48 80 129; do
+              [[ "$fac" == *" $f "* ]] || missing="$missing $f"
+            done
+            [ -z "$missing" ] || { echo "FAIL: facilities missing:$missing" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; }
+            ;;
+          esac
+          echo "PASS: decimal floating-point hardware on $(uname -m)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Whether a JavaScript action runs here (the FAQ leaves it to us):
+      # actions/checkout of this branch, which holds only this file.
+      - name: actions/checkout works
+        id: checkout
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          path: probe-branch
+
+      - name: Bootstrap Go
+        run: |
+          t0=$SECONDS
+          arch=$(uname -m); [ "$arch" = ppc64le ] || arch=s390x
+          curl -fsSL "https://go.dev/dl/$GO_BOOTSTRAP.linux-$arch.tar.gz" | tar -C "$RUNNER_TEMP" -xz
+          "$RUNNER_TEMP/go/bin/go" version
+          echo "| actions/checkout | ${{ steps.checkout.outcome }} |" >> "$RUNNER_TEMP/times.md"
+          echo "| bootstrap $GO_BOOTSTRAP download | $((SECONDS-t0)) s |" >> "$RUNNER_TEMP/times.md"
+
+      - name: Clone go-decimal
+        run: |
+          t0=$SECONDS
+          git clone -q --depth 1 --branch "$REF" https://github.com/migueldecimal128/go-decimal.git go
+          git -C go log --oneline -1 | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "| clone $REF (depth 1) | $((SECONDS-t0)) s |" >> "$RUNNER_TEMP/times.md"
+
+      - name: make.bash
+        run: |
+          t0=$SECONDS
+          cd go/src && GOROOT_BOOTSTRAP="$RUNNER_TEMP/go" ./make.bash
+          echo "| make.bash | $((SECONDS-t0)) s |" >> "$RUNNER_TEMP/times.md"
+
+      - name: Decimal packages (decimal)
+        continue-on-error: true
+        run: |
+          set +e; t0=$SECONDS; cd go/src; export PATH=$PWD/../bin:$PATH
+          GOEXPERIMENT=decimal go test -count=1 -timeout 2h math/decimal internal/decimal internal/bid strconv; rc=$?
+          echo "| tests, decimal (exit $rc) | $((SECONDS-t0)) s |" >> "$RUNNER_TEMP/times.md"; exit $rc
+
+      - name: Decimal packages (decimal,decimalsoft)
+        continue-on-error: true
+        run: |
+          set +e; t0=$SECONDS; cd go/src; export PATH=$PWD/../bin:$PATH
+          GOEXPERIMENT=decimal,decimalsoft go test -count=1 -timeout 2h math/decimal internal/decimal internal/bid strconv; rc=$?
+          echo "| tests, decimal,decimalsoft (exit $rc) | $((SECONDS-t0)) s |" >> "$RUNNER_TEMP/times.md"; exit $rc
+
+      - name: Decimal packages (experiment off)
+        continue-on-error: true
+        run: |
+          set +e; t0=$SECONDS; cd go/src; export PATH=$PWD/../bin:$PATH
+          go test -count=1 -timeout 2h internal/decimal internal/bid strconv; rc=$?
+          echo "| tests, experiment off (exit $rc) | $((SECONDS-t0)) s |" >> "$RUNNER_TEMP/times.md"; exit $rc
+
+      # The codegen checks are where s390x shows that the operators compile
+      # to DFP instructions; TestOperatorsUseHardware does that on ppc64le.
+      - name: Hardware path, testdir and codegen
+        continue-on-error: true
+        run: |
+          set +e; t0=$SECONDS; cd go/src; export PATH=$PWD/../bin:$PATH
+          rc=0
+          GOEXPERIMENT=decimal go test -count=1 -v -run 'TestOperatorsUseHardware|TestDecimalRoundingMode' internal/bid | tail -20 || rc=1
+          GOEXPERIMENT=decimal go test -count=1 -run 'Test/(codegen/decimal\.go|decimal.*)$' cmd/internal/testdir || rc=1
+          GOEXPERIMENT=decimal,decimalsoft go test -count=1 -run 'Test/decimal.*$' cmd/internal/testdir || rc=1
+          echo "| hardware path, testdir, codegen (exit $rc) | $((SECONDS-t0)) s |" >> "$RUNNER_TEMP/times.md"; exit $rc
+
+      # The whole rosetta directory is fetched to time it (Cairo is most of
+      # its 1.1 GB); only the smallest corpus, decTest, is run.
+      - name: Clone rosetta
+        id: rosetta
+        continue-on-error: true
+        run: |
+          t0=$SECONDS
+          git clone -q --depth 1 --filter=blob:none --sparse "$RESOURCES" res
+          git -C res sparse-checkout set rosetta
+          du -sh res/rosetta res/rosetta/* | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "| clone rosetta (sparse, depth 1) | $((SECONDS-t0)) s |" >> "$RUNNER_TEMP/times.md"
+
+      - name: decTest vectors
+        if: steps.rosetta.outcome == 'success'
+        continue-on-error: true
+        run: |
+          set +e
+          cd go/src; export PATH=$PWD/../bin:$PATH
+          export BID_DECTEST_DIR=$GITHUB_WORKSPACE/res/rosetta/dectest
+          rc=0
+          for mode in kernel operators; do
+            t0=$SECONDS
+            GOEXPERIMENT=decimal go test -count=1 -v -timeout 2h internal/bid -run '^TestPublishedVectors$' -args -bid.vectors=$mode > ../../vectors-$mode.log 2>&1; r=$?
+            tail -5 ../../vectors-$mode.log
+            echo "| decTest vectors, $mode (exit $r) | $((SECONDS-t0)) s |" >> "$RUNNER_TEMP/times.md"
+            [ $r = 0 ] || rc=1
+          done
+          t0=$SECONDS
+          GOEXPERIMENT=decimal go test -count=1 -v internal/bid -run '^TestDPDVectors$' | tail -5; r=${PIPESTATUS[0]}
+          echo "| DPD vectors (exit $r) | $((SECONDS-t0)) s |" >> "$RUNNER_TEMP/times.md"
+          [ $r = 0 ] || rc=1
+          exit $rc
+
+      - name: Times
+        if: always()
+        run: |
+          { echo; echo '| step | time |'; echo '|---|---|'; cat "$RUNNER_TEMP/times.md" 2>/dev/null; } | tee -a "$GITHUB_STEP_SUMMARY"
