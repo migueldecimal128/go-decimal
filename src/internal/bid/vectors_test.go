@@ -384,7 +384,13 @@ package bid_test
 //
 //	go test -gcflags=all=-d=decimalinline=N -run PublishedVectors internal/bid -bid.vectors=operators
 //
-// for N of 1, 2 and 3. A kernel function that is not implemented counts as
+// for N of 1, 2 and 3. methods (methods_vectors_test.go) runs the
+// operations that take a rounding direction through the RoundingDirection
+// methods, in every direction a vector names, and mathdecimal
+// (mathdecimal_vectors_test.go) adds every other operation a program can
+// write with math/decimal, strconv and Go's operators and conversions; on a
+// target with decimal instructions these two reach the compiler's lowering
+// of each operation. A kernel function that is not implemented counts as
 // a skip, never as a failure. -bid.vecshow and -bid.vecall control how many
 // failing vectors are printed per file and -bid.vecfiles selects decTest,
 // FPgen and Cairo files by regular expression. BID_FPGEN_DIR may name the
@@ -419,7 +425,7 @@ const (
 )
 
 var (
-	vecTarget = flag.String("bid.vectors", "kernel", "implementation the published vectors run against: kernel, reference, ubd (the kernel with the UBD entries for decimal128), or operators (add, subtract, multiply, divide and FMA through Go's operators and math/decimal, at TiesToEven; built with GOEXPERIMENT=decimal)")
+	vecTarget = flag.String("bid.vectors", "kernel", "implementation the published vectors run against: kernel, reference, ubd (the kernel with the UBD entries for decimal128), operators (add, subtract, multiply, divide and FMA through Go's operators and math/decimal, at TiesToEven), methods (the RoundingDirection methods in every direction) or mathdecimal (every operation a program can write with math/decimal, strconv and Go's operators and conversions); the last three are built with GOEXPERIMENT=decimal")
 	vecShow   = flag.Int("bid.vecshow", 20, "print at most this many failing vectors per file")
 	vecAll    = flag.Bool("bid.vecall", false, "print every failing vector")
 	vecFiles  = flag.String("bid.vecfiles", "", "run only the decTest, FPgen and Cairo files whose names match this regular expression")
@@ -1858,7 +1864,16 @@ func implClass(im impl, f *format, x bits) int {
 	if _, ok := im.(ubdKernel); ok && !w64(f) {
 		return bid.UBDClass128(ubdWord(x))
 	}
+	if c, ok := im.(classImpl); ok {
+		return c.class(f, x)
+	}
 	return intelClass(im, f, x)
+}
+
+// A classImpl is a target with a class operation of its own, in
+// intelClass's order: the mathdecimal target, whose is math/decimal's Class.
+type classImpl interface {
+	class(f *format, x bits) int
 }
 
 // decClassNames are GDA's names for the classes, in intelClass's order.
