@@ -442,20 +442,20 @@ func init() {
 		// rounding method explicitly (8, ties to even, unless auxint
 		// says otherwise), never the FPC's DFP rounding mode, which Go
 		// leaves at ties to even.
-		{name: "ADTRA", argLength: 2, reg: fp21, asm: "ADTRA", aux: "Int8", clobberFlags: true, typ: "Float64"}, // decimal64 arg0 + arg1; auxint the M4 rounding method, 0 for ties to even
-		{name: "SDTRA", argLength: 2, reg: fp21, asm: "SDTRA", aux: "Int8", clobberFlags: true, typ: "Float64"}, // decimal64 arg0 - arg1; auxint the M4 rounding method, 0 for ties to even
-		{name: "MDTRA", argLength: 2, reg: fp21, asm: "MDTRA", aux: "Int8", typ: "Float64"},                     // decimal64 arg0 * arg1; auxint the M4 rounding method, 0 for ties to even
-		{name: "DDTRA", argLength: 2, reg: fp21, asm: "DDTRA", aux: "Int8", typ: "Float64"},                     // decimal64 arg0 / arg1; auxint the M4 rounding method, 0 for ties to even
-		{name: "QADTR", argLength: 2, reg: fp21, asm: "QADTR", aux: "Int8", typ: "Float64"},                     // decimal64 arg0 quantized to the exponent of arg1; auxint the M4 rounding method
-		{name: "FIDTR", argLength: 1, reg: fp11, asm: "FIDTR", aux: "Int8", typ: "Float64"},                     // decimal64 arg0 rounded to an integral value with no inexact; auxint the M3 rounding method
-		{name: "EEDTR", argLength: 1, reg: fpgp, asm: "EEDTR"},                                                  // the biased exponent of the decimal64 arg0, or -1, -2, -3 as EEXTR
-		{name: "ESDTR", argLength: 1, reg: fpgp, asm: "ESDTR"},                                                  // the number of significant digits of the decimal64 arg0, or -1, -2, -3 as EEXTR
+		{name: "ADTRA", argLength: 2, reg: fp21, asm: "ADTRA", aux: "Int8", clobberFlags: true, typ: "Float64"},               // decimal64 arg0 + arg1; auxint the M4 rounding method, 0 for ties to even
+		{name: "SDTRA", argLength: 2, reg: fp21, asm: "SDTRA", aux: "Int8", clobberFlags: true, typ: "Float64"},               // decimal64 arg0 - arg1; auxint the M4 rounding method, 0 for ties to even
+		{name: "MDTRA", argLength: 2, reg: fp21, asm: "MDTRA", aux: "Int8", typ: "Float64"},                                   // decimal64 arg0 * arg1; auxint the M4 rounding method, 0 for ties to even
+		{name: "DDTRA", argLength: 2, reg: fp21, asm: "DDTRA", aux: "Int8", typ: "Float64"},                                   // decimal64 arg0 / arg1; auxint the M4 rounding method, 0 for ties to even
+		{name: "QADTR", argLength: 2, reg: fp21, asm: "QADTR", aux: "Int8", typ: "Float64"},                                   // decimal64 arg0 quantized to the exponent of arg1; auxint the M4 rounding method
+		{name: "FIDTR", argLength: 1, reg: fp11, asm: "FIDTR", aux: "Int8", typ: "Float64"},                                   // decimal64 arg0 rounded to an integral value with no inexact; auxint the M3 rounding method
+		{name: "EEDTR", argLength: 1, reg: fpgp, asm: "EEDTR"},                                                                // the biased exponent of the decimal64 arg0, or -1, -2, -3 as EEXTR
+		{name: "ESDTR", argLength: 1, reg: fpgp, asm: "ESDTR"},                                                                // the number of significant digits of the decimal64 arg0, or -1, -2, -3 as EEXTR
 		{name: "IEDTR", argLength: 2, reg: regInfo{inputs: []regMask{gp, fp}, outputs: fponly}, asm: "IEDTR", typ: "Float64"}, // the decimal64 arg1 with the biased exponent arg0
-		{name: "CDTR", argLength: 2, reg: fp2flags, asm: "CDTR", typ: "Flags"},                     // compare decimal64 arg0 to arg1
-		{name: "CDGTRA", argLength: 1, reg: gpfp, asm: "CDGTRA", aux: "Int8", typ: "Float64"},      // int64 arg0 to decimal64; auxint the M3 rounding method, 0 for ties to even
-		{name: "CGDTR", argLength: 1, reg: fpgp, asm: "CGDTR", clobberFlags: true},                 // decimal64 arg0 to int64, toward zero; saturating, NaN gives MinInt64
-		{name: "CDLGTR", argLength: 1, reg: gpfp, asm: "CDLGTR", aux: "Int8", typ: "Float64"},      // uint64 arg0 to decimal64; auxint the M3 rounding method, 0 for ties to even
-		{name: "CLGDTR", argLength: 1, reg: fpgp, asm: "CLGDTR", clobberFlags: true},               // decimal64 arg0 to uint64, toward zero; saturating, NaN and negatives give 0
+		{name: "CDTR", argLength: 2, reg: fp2flags, asm: "CDTR", typ: "Flags"},                                                // compare decimal64 arg0 to arg1
+		{name: "CDGTRA", argLength: 1, reg: gpfp, asm: "CDGTRA", aux: "Int8", typ: "Float64"},                                 // int64 arg0 to decimal64; auxint the M3 rounding method, 0 for ties to even
+		{name: "CGDTR", argLength: 1, reg: fpgp, asm: "CGDTR", clobberFlags: true},                                            // decimal64 arg0 to int64, toward zero; saturating, NaN gives MinInt64
+		{name: "CDLGTR", argLength: 1, reg: gpfp, asm: "CDLGTR", aux: "Int8", typ: "Float64"},                                 // uint64 arg0 to decimal64; auxint the M3 rounding method, 0 for ties to even
+		{name: "CLGDTR", argLength: 1, reg: fpgp, asm: "CLGDTR", clobberFlags: true},                                          // decimal64 arg0 to uint64, toward zero; saturating, NaN and negatives give 0
 
 		{name: "AXTRA", argLength: 2, reg: dfpPPP, asm: "AXTRA", aux: "Int8", clobberFlags: true},                                                 // decimal128 arg0 + arg1; auxint the M4 rounding method, 0 for ties to even
 		{name: "SXTRA", argLength: 2, reg: dfpPPP, asm: "SXTRA", aux: "Int8", clobberFlags: true},                                                 // decimal128 arg0 - arg1; auxint the M4 rounding method, 0 for ties to even
@@ -476,8 +476,8 @@ func init() {
 		{name: "EEXTR", argLength: 1, reg: dfpPG, asm: "EEXTR"},                                                                                   // the biased exponent of arg0, or -1, -2, -3 for an infinity, a quiet or a signaling NaN
 		{name: "ESXTR", argLength: 1, reg: dfpPG, asm: "ESXTR"},                                                                                   // the number of significant digits of arg0, or -1, -2, -3 as EEXTR
 		{name: "IEXTR", argLength: 2, reg: dfpGPP, asm: "IEXTR"},                                                                                  // arg1 with the biased exponent arg0
-		{name: "SLXT", argLength: 1, reg: dfpPP, asm: "SLXT", aux: "Int8"},                                                                         // arg0 with its coefficient shifted left auxint digits, the digits shifted out of the 34 lost
-		{name: "SRXT", argLength: 1, reg: dfpPP, asm: "SRXT", aux: "Int8"},                                                                         // arg0 with its coefficient shifted right auxint digits, the digits shifted out lost
+		{name: "SLXT", argLength: 1, reg: dfpPP, asm: "SLXT", aux: "Int8"},                                                                        // arg0 with its coefficient shifted left auxint digits, the digits shifted out of the 34 lost
+		{name: "SRXT", argLength: 1, reg: dfpPP, asm: "SRXT", aux: "Int8"},                                                                        // arg0 with its coefficient shifted right auxint digits, the digits shifted out lost
 		{name: "CUXTR", argLength: 1, reg: regInfo{inputs: []regMask{pairReg}, outputs: []regMask{r2, r3}}, asm: "CUXTR", typ: "(UInt64,UInt64)"}, // the rightmost 32 digits of arg0 in unsigned packed decimal, (high, low) in the pair R2:R3
 
 		// AXTRA, SXTRA, MXTRA or DXTRA, as auxint (0 to 3) selects, on arg1 and
