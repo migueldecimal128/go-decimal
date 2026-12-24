@@ -670,6 +670,24 @@ func (s *state) dpdQuoQuantize64(n *ir.CallExpr, x, y, q, mode *ssa.Value, fallb
 // {Hi, Lo}.
 
 // dpdOfUint128 returns the native decimal128 in the internal/bid Uint128 v.
+// dpdFromUint64Signed128 converts the uint64 x to decimal128 with a
+// signed conversion (DCFFIXQ), exactly: x as an int64, plus 2^64 when that
+// is negative, a sum exact in decimal128 with the exponent 0. It is the
+// decimal expand pass's dpdFromUint64.
+func (s *state) dpdFromUint64Signed128(x *ssa.Value) *ssa.Value {
+	u64 := types.Types[types.TUINT64]
+	i64 := types.Types[types.TINT64]
+	d128 := types.Types[types.TDECIMAL128]
+	a := s.newValue1(ssaop.OpDPDFromInt64To128, d128, s.newValue1(ssaop.OpCopy, i64, x))
+	two64 := bid.DPDFromUBD128(bid.Uint128{Hi: 1})
+	// mask is all ones when x ≥ 2^63, and selects between 2^64 and 0E+0.
+	mask := s.newValue1(ssaop.OpCopy, u64, s.newValue2(ssaop.OpRsh64x64, i64, s.newValue1(ssaop.OpCopy, i64, x), s.constInt64(u64, 63)))
+	ch := s.newValue2(ssaop.OpXor64, u64, s.constInt64(u64, int64(bid.DPDZero128Hi)),
+		s.newValue2(ssaop.OpAnd64, u64, mask, s.constInt64(u64, int64(two64.Hi^bid.DPDZero128Hi))))
+	cl := s.newValue2(ssaop.OpAnd64, u64, mask, s.constInt64(u64, int64(two64.Lo)))
+	return s.newValue2(ssaop.OpDPDAdd128, d128, a, s.dpdMake(ch, cl))
+}
+
 func (s *state) dpdOfUint128(v *ssa.Value) *ssa.Value {
 	u64 := types.Types[types.TUINT64]
 	return s.dpdMake(s.newValue1I(ssaop.OpStructSelect, u64, 0, v), s.newValue1I(ssaop.OpStructSelect, u64, 1, v))

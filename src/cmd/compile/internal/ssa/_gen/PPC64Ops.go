@@ -571,6 +571,8 @@ func init() {
 		{name: "DRRNDQ", argLength: 2, reg: dfpFPP, asm: "DRRNDQ", aux: "Int8"},                 // arg1 rerounded to the number of digits in arg0; auxint RMC
 		{name: "DENBCDQ", argLength: 1, reg: dfpPP, asm: "DENBCDQ"},                             // decimal128, quantum one, from the 32 unsigned BCD digits in arg0
 		{name: "DDEDPDQ", argLength: 1, reg: dfpPP, asm: "DDEDPDQ"},                             // the rightmost 32 digits of arg0 in unsigned BCD
+		{name: "DSCLIQ", argLength: 1, reg: dfpPP, asm: "DSCLIQ", aux: "Int8"},                  // arg0 with its coefficient shifted left auxint digits, the digits shifted out lost
+		{name: "DSCRIQ", argLength: 1, reg: dfpPP, asm: "DSCRIQ", aux: "Int8"},                  // arg0 with its coefficient shifted right auxint digits, the digits shifted out lost
 
 		{name: "CMP", argLength: 2, reg: gp2cr, asm: "CMP", typ: "Flags"},     // arg0 compare to arg1
 		{name: "CMPU", argLength: 2, reg: gp2cr, asm: "CMPU", typ: "Flags"},   // arg0 compare to arg1

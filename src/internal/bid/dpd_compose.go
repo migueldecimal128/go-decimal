@@ -7,10 +7,9 @@ package bid
 import "math/bits"
 
 // Compose, Decompose and scaleB in a rounding direction on the DPD
-// encodings, for a DPD target whose DFP instructions take any rounding
-// direction in a field of their own (DPDRoundingField, s390x). They are
+// encodings, for the DPD targets (NativeDPD, s390x and ppc64le). They are
 // built from the functions below them, which the compiler lowers to
-// single DFP instructions there (cmd/compile/internal/ssagen's
+// single DFP instructions there, or to a few (cmd/compile/internal/ssagen's
 // intrinsics.go); their Go bodies define what the instructions must give,
 // and run only in the tests elsewhere. Each exported function returns,
 // bit for bit, what the kernel gives on the same operands, or false where
@@ -18,21 +17,36 @@ import "math/bits"
 
 // DPDDecompose128 returns the sign, coefficient and exponent of the finite
 // x, as Decompose does, with ok true; for an infinity or a NaN it returns
-// zeros and ok false. A coefficient of at most 19 digits is converted to
-// a uint64 at once; a longer one in two parts, its 15 high digits and its
-// 19 low digits, joined in binary.
+// zeros and ok false. A coefficient that fits the conversion to a 64-bit
+// integer is converted at once, and a longer one in two parts joined in
+// binary: on s390x, whose conversion is unsigned, a coefficient of at most
+// 19 digits, else its 15 high digits and its 19 low digits; on ppc64le,
+// whose conversion is signed and gives MaxInt64 for a coefficient of
+// 2^63 or more, a coefficient below that, else its 16 high digits and its
+// 18 low digits.
 func DPDDecompose128(x Uint128) (neg bool, hi, lo uint64, exp int, ok bool) {
 	be := dpdBiasedExp128(x)
 	if be < 0 {
 		return false, 0, 0, 0, false
 	}
 	neg = x.Hi&SignMask128Hi != 0
-	if dpdCoeffDigitLen128(x) <= 19 {
-		return neg, 0, dpdCoeffWord128(x), be - Bias128, true
+	var h, l, scale uint64
+	if dpdUnsignedConvert {
+		if dpdCoeffDigitLen128(x) <= 19 {
+			return neg, 0, dpdCoeffWord128(x), be - Bias128, true
+		}
+		h = dpdCoeffWord128(dpdCoeffHigh15Digits128(x))
+		l = dpdCoeffWord128(dpdCoeffLow19Digits128(x))
+		scale = 1e19
+	} else {
+		if w := dpdCoeffInt64Sat128(x); w != maxInt64 {
+			return neg, 0, uint64(w), be - Bias128, true
+		}
+		h = uint64(dpdCoeffInt64Sat128(dpdCoeffHigh16Digits128(x)))
+		l = uint64(dpdCoeffInt64Sat128(dpdCoeffLow18Digits128(x)))
+		scale = 1e18
 	}
-	h := dpdCoeffWord128(dpdCoeffHigh15Digits128(x))
-	l := dpdCoeffWord128(dpdCoeffLow19Digits128(x))
-	hi, lo = bits.Mul64(h, 1e19)
+	hi, lo = bits.Mul64(h, scale)
 	lo, c := bits.Add64(lo, l, 0)
 	return neg, hi + c, lo, be - Bias128, true
 }
@@ -164,9 +178,41 @@ func dpdCoeffLow19Digits128(x Uint128) Uint128 {
 	return DPDFromUBD128(Uint128{Hi: u.Hi &^ UBDCoeffMaskHi, Lo: r})
 }
 
+// dpdCoeffInt64Sat128 returns the coefficient of the finite x as DFP
+// Convert To Fixed Quad (DCTFIXQ) gives it for x with its sign cleared and
+// its exponent 0 (DIEXQ): the coefficient if it is below 2^63, and
+// MaxInt64 otherwise, the invalid-operation exception being disabled.
+func dpdCoeffInt64Sat128(x Uint128) int64 {
+	u := dpdUBD(x)
+	if u.Hi&UBDCoeffMaskHi != 0 || u.Lo > maxInt64 {
+		return maxInt64
+	}
+	return int64(u.Lo)
+}
+
+// dpdCoeffHigh16Digits128 returns the finite x with its coefficient
+// shifted right 18 digits, as DFP Shift Significand Right Immediate Quad
+// (DSCRIQ) gives it: the coefficient's high 16 digits, with x's sign and
+// exponent.
+func dpdCoeffHigh16Digits128(x Uint128) Uint128 {
+	u := dpdUBD(x)
+	q, _ := bits.Div64(u.Hi&UBDCoeffMaskHi, u.Lo, 1e18)
+	return DPDFromUBD128(Uint128{Hi: u.Hi &^ UBDCoeffMaskHi, Lo: q})
+}
+
+// dpdCoeffLow18Digits128 returns the finite x with the coefficient's 18
+// low digits alone, as DSCLIQ 16 digits and then DSCRIQ 16 give it, with
+// x's sign and exponent.
+func dpdCoeffLow18Digits128(x Uint128) Uint128 {
+	u := dpdUBD(x)
+	_, r := bits.Div64(u.Hi&UBDCoeffMaskHi, u.Lo, 1e18)
+	return DPDFromUBD128(Uint128{Hi: u.Hi &^ UBDCoeffMaskHi, Lo: r})
+}
+
 // dpdFromUint64Exp128 returns the decimal128 c × 10^(e-Bias128),
 // 0 <= e <= maxBiasedExp128: CONVERT FROM LOGICAL (CXLGTR), exact, and
-// INSERT BIASED EXPONENT (IEXTR).
+// INSERT BIASED EXPONENT (IEXTR); on ppc64le DCFFIXQ of c as an int64 and
+// an exact add of 2^64 when that is negative, then DIEXQ.
 func dpdFromUint64Exp128(c uint64, e int) Uint128 {
 	return dpdWithBiasedExp128(DPDFromUBD128(Uint128{Lo: c}), e)
 }
@@ -174,13 +220,15 @@ func dpdFromUint64Exp128(c uint64, e int) Uint128 {
 // dpdFromCoeff128 returns the decimal128 of the coefficient hi × 2^64 +
 // lo, at most 10^34 - 1, with exponent 0: CONVERT FROM LOGICAL (CXLGTR)
 // of each word, the high one multiplied by 2^64 (MXTR) and the low one
-// added (AXTR), each exact.
+// added (AXTR), each exact; on ppc64le the same with DCFFIXQ, DMULQ and
+// DADDQ.
 func dpdFromCoeff128(hi, lo uint64) Uint128 {
 	return DPDFromUBD128(Uint128{Hi: hi, Lo: lo})
 }
 
 // dpdMulDir128 returns the finite x × y rounded in mode, as MULTIPLY
-// (MXTRA) gives it with the direction in its rounding field.
+// (MXTRA) gives it with the direction in its rounding field, and DMULQ
+// with the direction in FPSCR[DRN].
 func dpdMulDir128(x, y Uint128, mode RoundingDirection) Uint128 {
 	r := UBDMulDir128(dpdUBD(x), dpdUBD(y), mode)
 	return DPDFromUBD128(Uint128{Hi: r.Hi, Lo: r.Lo})

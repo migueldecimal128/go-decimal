@@ -799,6 +799,10 @@ TEXT asmtest(SB),DUPOK|NOSPLIT,$0
 	DCMPU F1, F2, CR0               // DCMPU F1,CR0,F2  // ec011504
 	DCMPUQ F2, F4                   // fc022504
 	DCMPUQ F2,F4, CR0               // DCMPUQ F2,CR0,F4 // fc022504
+	DSCLI $1, F1, F3                // ec610484
+	DSCLIQ $16, F2, F4              // fc824084
+	DSCRI $63, F5, F7               // ece5fcc4
+	DSCRIQ $18, F6, F8              // fd0648c4
 	DTSTDC F1, $16                  // ec014184
 	DTSTDC F1, $16, CR3             // DTSTDC F1,CR3,$16 // ed814184
 	DTSTDCQ F2, $32                 // fc028184

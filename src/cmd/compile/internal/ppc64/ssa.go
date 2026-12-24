@@ -935,7 +935,8 @@ func ssaGenValue(s *ssagen.State, v *ssa.Value) {
 		ssaop.OpPPC64DCMPUQ, ssaop.OpPPC64DCTQPQ, ssaop.OpPPC64DCFFIXQ, ssaop.OpPPC64DRDPQ,
 		ssaop.OpPPC64DCTFIXQ, ssaop.OpPPC64DRINTNQ, ssaop.OpPPC64DQUAQ, ssaop.OpPPC64DQUAQDRN,
 		ssaop.OpPPC64DQUAQVarDRN, ssaop.OpPPC64DARITHQDRN, ssaop.OpPPC64DARITHQVarDRN, ssaop.OpPPC64DTSTDCQ, ssaop.OpPPC64DTSTEXQ, ssaop.OpPPC64DXEXQ,
-		ssaop.OpPPC64DIEXQ, ssaop.OpPPC64DRRNDQ, ssaop.OpPPC64DDEDPDQ, ssaop.OpPPC64DENBCDQ:
+		ssaop.OpPPC64DIEXQ, ssaop.OpPPC64DRRNDQ, ssaop.OpPPC64DDEDPDQ, ssaop.OpPPC64DENBCDQ,
+		ssaop.OpPPC64DSCLIQ, ssaop.OpPPC64DSCRIQ:
 		dfp128(s, v)
 
 	case ssaop.OpPPC64DRINTN, ssaop.OpPPC64DRINTNDRN, ssaop.OpPPC64DRINTNVarDRN, ssaop.OpPPC64DQUA, ssaop.OpPPC64DQUADRN,
@@ -2495,6 +2496,12 @@ func dfp128(s *ssagen.State, v *ssa.Value) {
 		} else {
 			p.From = reg(pair(v.Args[0]))
 		}
+		p.To = reg(pair(v))
+	case ssaop.OpPPC64DSCLIQ, ssaop.OpPPC64DSCRIQ:
+		// FRT = DSCLIQ $sh, FRA.
+		p := s.Prog(v.Op.Asm())
+		p.From = obj.Addr{Type: obj.TYPE_CONST, Offset: v.AuxInt}
+		p.Reg = pair(v.Args[0])
 		p.To = reg(pair(v))
 	case ssaop.OpPPC64DCTFIXQ, ssaop.OpPPC64DXEXQ:
 		p := s.Prog(v.Op.Asm())

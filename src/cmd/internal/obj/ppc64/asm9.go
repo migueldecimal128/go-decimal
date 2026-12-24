@@ -217,6 +217,8 @@ var optabBase = []Optab{
 	{as: ADQUAIQ, a1: C_S16CON, a2: C_FREGP, a3: C_U15CON, a6: C_FREGP, type_: 112, size: 4},
 	{as: ADRINTN, a1: C_U15CON, a2: C_FREG, a3: C_U15CON, a6: C_FREG, type_: 112, size: 4},
 	{as: ADRINTNQ, a1: C_U15CON, a2: C_FREGP, a3: C_U15CON, a6: C_FREGP, type_: 112, size: 4},
+	{as: ADSCLI, a1: C_U8CON, a2: C_FREG, a6: C_FREG, type_: 115, size: 4},
+	{as: ADSCLIQ, a1: C_U8CON, a2: C_FREGP, a6: C_FREGP, type_: 115, size: 4},
 	{as: ADTSTDC, a1: C_FREG, a6: C_U8CON, type_: 113, size: 4},
 	{as: ADTSTDC, a1: C_FREG, a2: C_CREG, a6: C_U8CON, type_: 113, size: 4},
 	{as: ADTSTDCQ, a1: C_FREGP, a6: C_U8CON, type_: 113, size: 4},
@@ -1953,6 +1955,12 @@ func buildop(ctxt *obj.Link) {
 		case ADRINTNQ:
 			opset(ADRINTXQ, r0)
 
+		case ADSCLI: /* Z22-form DFP op $sh,fra,frt */
+			opset(ADSCRI, r0)
+
+		case ADSCLIQ:
+			opset(ADSCRIQ, r0)
+
 		case ADRDPQ, ADIEX, ADIEXQ, ADQUA, ADQUAQ, ADRRND, ADRRNDQ, ADQUAI, ADQUAIQ, ADTSTDC, ADTSTDCQ:
 
 		case AMTFSF, AMTFSFI:
@@ -3604,6 +3612,13 @@ func asmout(c *ctxt9, p *obj.Prog, o *Optab, out *[5]uint32) {
 		}
 		o1 = AOP_RRR(c.oprrr(p.As), uint32(p.Reg&7)<<2, uint32(p.From.Reg), 0) | uint32(dcm)<<10
 
+	case 115: /* Z22-form: dscli $sh,fra,frt (FRT, FRA, SH in bits 16-21) */
+		sh := c.regoff(&p.From)
+		if sh < 0 || sh > 63 {
+			c.ctxt.Diag("SH field %d out of range [0, 63]: %v", sh, p)
+		}
+		o1 = AOP_RRR(c.oprrr(p.As), uint32(p.To.Reg), uint32(p.Reg), 0) | uint32(sh)<<10
+
 	case 112: /* Z23-form: dqua fra,frb,$rmc,frt; dquai $te,frb,$rmc,frt; drintn $r,frb,$rmc,frt */
 		var a uint32
 		if p.From.Type == obj.TYPE_REG {
@@ -4150,6 +4165,14 @@ func (c *ctxt9) oprrr(a obj.As) uint32 {
 		return OPVCC(59, 290, 0, 0)
 	case ADCTFIXQ:
 		return OPVCC(63, 290, 0, 0)
+	case ADSCLI:
+		return OPVCC(59, 66, 0, 0) // Z22-form: XO in bits 22-30
+	case ADSCLIQ:
+		return OPVCC(63, 66, 0, 0)
+	case ADSCRI:
+		return OPVCC(59, 98, 0, 0)
+	case ADSCRIQ:
+		return OPVCC(63, 98, 0, 0)
 	case ADTSTDC:
 		return OPVCC(59, 194, 0, 0) // Z22-form: XO in bits 22-30
 	case ADTSTDCQ:

@@ -6106,6 +6106,8 @@ const (
 	OpPPC64DRRNDQ
 	OpPPC64DENBCDQ
 	OpPPC64DDEDPDQ
+	OpPPC64DSCLIQ
+	OpPPC64DSCRIQ
 	OpPPC64CMP
 	OpPPC64CMPU
 	OpPPC64CMPW
@@ -102151,6 +102153,34 @@ var OpcodeTable = [...]OpInfo{
 		Name:   "DDEDPDQ",
 		ArgLen: 1,
 		asm:    ppc64.ADDEDPDQ,
+		Reg: RegInfo{
+			Inputs: []InputInfo{
+				{0, RegMask{V1: 0, V2: 562941363486720}}, // P0 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11 P12 P13 P14 P15
+			},
+			Outputs: []OutputInfo{
+				{0, RegMask{V1: 0, V2: 562941363486720}}, // P0 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11 P12 P13 P14 P15
+			},
+		},
+	},
+	{
+		Name:    "DSCLIQ",
+		AuxType: AuxTypeInt8,
+		ArgLen:  1,
+		asm:     ppc64.ADSCLIQ,
+		Reg: RegInfo{
+			Inputs: []InputInfo{
+				{0, RegMask{V1: 0, V2: 562941363486720}}, // P0 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11 P12 P13 P14 P15
+			},
+			Outputs: []OutputInfo{
+				{0, RegMask{V1: 0, V2: 562941363486720}}, // P0 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11 P12 P13 P14 P15
+			},
+		},
+	},
+	{
+		Name:    "DSCRIQ",
+		AuxType: AuxTypeInt8,
+		ArgLen:  1,
+		asm:     ppc64.ADSCRIQ,
 		Reg: RegInfo{
 			Inputs: []InputInfo{
 				{0, RegMask{V1: 0, V2: 562941363486720}}, // P0 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11 P12 P13 P14 P15

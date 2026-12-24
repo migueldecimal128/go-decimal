@@ -290,6 +290,10 @@ func RewriteValue(v *ssa.Value) bool {
 		return rewriteValue_OpDPDRoundToIntegralVarDRN64(v)
 	case ssaop.OpDPDSameQuantum128:
 		return rewriteValue_OpDPDSameQuantum128(v)
+	case ssaop.OpDPDShiftCoeffLeft128:
+		return rewriteValue_OpDPDShiftCoeffLeft128(v)
+	case ssaop.OpDPDShiftCoeffRight128:
+		return rewriteValue_OpDPDShiftCoeffRight128(v)
 	case ssaop.OpDPDSub128:
 		return rewriteValue_OpDPDSub128(v)
 	case ssaop.OpDPDSub64:
@@ -609,6 +613,10 @@ func RewriteValue(v *ssa.Value) bool {
 		return rewriteValue_OpPPC64CMPWconst(v)
 	case ssaop.OpPPC64CMPconst:
 		return rewriteValue_OpPPC64CMPconst(v)
+	case ssaop.OpPPC64DRINTNQ:
+		return rewriteValue_OpPPC64DRINTNQ(v)
+	case ssaop.OpPPC64DTRUNC:
+		return rewriteValue_OpPPC64DTRUNC(v)
 	case ssaop.OpPPC64Equal:
 		return rewriteValue_OpPPC64Equal(v)
 	case ssaop.OpPPC64FABS:
@@ -2756,6 +2764,32 @@ func rewriteValue_OpDPDSameQuantum128(v *ssa.Value) bool {
 		v0 := b.NewValue0(v.Pos, ssaop.OpPPC64DTSTEXQ, types.TypeFlags)
 		v0.AddArg2(x, y)
 		v.AddArg(v0)
+		return true
+	}
+}
+func rewriteValue_OpDPDShiftCoeffLeft128(v *ssa.Value) bool {
+	v_0 := v.Args[0]
+	// match: (DPDShiftCoeffLeft128 [n] x)
+	// result: (DSCLIQ [n] x)
+	for {
+		n := ssa.AuxIntToInt8(v.AuxInt)
+		x := v_0
+		v.Reset(ssaop.OpPPC64DSCLIQ)
+		v.AuxInt = ssa.Int8ToAuxInt(n)
+		v.AddArg(x)
+		return true
+	}
+}
+func rewriteValue_OpDPDShiftCoeffRight128(v *ssa.Value) bool {
+	v_0 := v.Args[0]
+	// match: (DPDShiftCoeffRight128 [n] x)
+	// result: (DSCRIQ [n] x)
+	for {
+		n := ssa.AuxIntToInt8(v.AuxInt)
+		x := v_0
+		v.Reset(ssaop.OpPPC64DSCRIQ)
+		v.AuxInt = ssa.Int8ToAuxInt(n)
+		v.AddArg(x)
 		return true
 	}
 }
@@ -6883,6 +6917,55 @@ func rewriteValue_OpPPC64CMPconst(v *ssa.Value) bool {
 			break
 		}
 		v.Reset(ssaop.OpPPC64FlagGT)
+		return true
+	}
+	return false
+}
+func rewriteValue_OpPPC64DRINTNQ(v *ssa.Value) bool {
+	v_0 := v.Args[0]
+	// match: (DRINTNQ [1] x:(DIEXQ (FMOVDconst [c]) _))
+	// cond: math.Float64bits(c) >= 6176 && math.Float64bits(c) <= 12287
+	// result: x
+	for {
+		if ssa.AuxIntToInt8(v.AuxInt) != 1 {
+			break
+		}
+		x := v_0
+		if x.Op != ssaop.OpPPC64DIEXQ {
+			break
+		}
+		x_0 := x.Args[0]
+		if x_0.Op != ssaop.OpPPC64FMOVDconst {
+			break
+		}
+		c := ssa.AuxIntToFloat64(x_0.AuxInt)
+		if !(math.Float64bits(c) >= 6176 && math.Float64bits(c) <= 12287) {
+			break
+		}
+		v.CopyOf(x)
+		return true
+	}
+	return false
+}
+func rewriteValue_OpPPC64DTRUNC(v *ssa.Value) bool {
+	v_0 := v.Args[0]
+	// match: (DTRUNC x:(DIEX (FMOVDconst [c]) _))
+	// cond: math.Float64bits(c) >= 398 && math.Float64bits(c) <= 767
+	// result: x
+	for {
+		x := v_0
+		if x.Op != ssaop.OpPPC64DIEX {
+			break
+		}
+		x_0 := x.Args[0]
+		if x_0.Op != ssaop.OpPPC64FMOVDconst {
+			break
+		}
+		c := ssa.AuxIntToFloat64(x_0.AuxInt)
+		if !(math.Float64bits(c) >= 398 && math.Float64bits(c) <= 767) {
+			break
+		}
+		v.CopyOf(x)
 		return true
 	}
 	return false

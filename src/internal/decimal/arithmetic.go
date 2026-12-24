@@ -597,7 +597,7 @@ func Decompose[D Decimal](x D) (neg bool, hi, lo uint64, exp int, ok bool) {
 }
 
 func decompose64(x decimal64) (neg bool, hi, lo uint64, exp int, ok bool) {
-	if bid.NativeDPD && bid.DPDRoundingField {
+	if bid.NativeDPD {
 		// DFP instructions; see bid.DPDDecompose64.
 		neg, c, exp, ok := bid.DPDDecompose64(dpdWord64(x))
 		return neg, 0, c, exp, ok
@@ -609,7 +609,7 @@ func decompose64(x decimal64) (neg bool, hi, lo uint64, exp int, ok bool) {
 	return neg, 0, c, exp, true
 }
 func decompose128(x decimal128) (neg bool, hi, lo uint64, exp int, ok bool) {
-	if bid.NativeDPD && bid.DPDRoundingField {
+	if bid.NativeDPD {
 		// DFP instructions; see bid.DPDDecompose128.
 		return bid.DPDDecompose128(dpdWords(x))
 	}
@@ -643,7 +643,7 @@ func ComposeDir[D Decimal](neg bool, hi, lo uint64, exp int, rd RoundingDirectio
 }
 
 func compose64(neg bool, hi, lo uint64, exp int, mode bid.RoundingDirection) decimal64 {
-	if bid.NativeDPD && bid.DPDRoundingField && hi == 0 {
+	if bid.NativeDPD && hi == 0 {
 		// Exact, and so the same in every direction; see bid.DPDCompose64.
 		if r, ok := bid.DPDCompose64(neg, lo, exp); ok {
 			return fromDPD64(r)
@@ -653,19 +653,9 @@ func compose64(neg bool, hi, lo uint64, exp int, mode bid.RoundingDirection) dec
 	return BID64frombits(b)
 }
 func compose128(neg bool, hi, lo uint64, exp int, mode bid.RoundingDirection) decimal128 {
-	if bid.NativeDPD && bid.DPDRoundingField {
+	if bid.NativeDPD {
 		// Exact, and so the same in every direction; see bid.DPDCompose128.
 		if r, ok := bid.DPDCompose128(neg, hi, lo, exp); ok {
-			return fromDPD(r)
-		}
-	} else if bid.NativeDPD && hi == 0 && lo < 1<<63 {
-		// DFP Convert From Fixed, exact for an int64, and Insert Biased
-		// Exponent when exp is in range: exact, and so the same in every
-		// direction.
-		if r, ok := bid.DPDScaleB128(dpdWords(decimal128(int64(lo))), exp); ok {
-			if neg {
-				r.Hi |= bid.SignMask128Hi
-			}
 			return fromDPD(r)
 		}
 	}
