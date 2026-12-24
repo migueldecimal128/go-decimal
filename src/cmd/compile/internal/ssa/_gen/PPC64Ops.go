@@ -251,6 +251,7 @@ func init() {
 		dfpPF   = regInfo{inputs: []regMask{pairReg}, outputs: []regMask{fp}}
 		dfpPcr  = regInfo{inputs: []regMask{pairReg}}
 		dfpPPcr = regInfo{inputs: []regMask{pairReg, pairReg}}
+		dfpFPcr = regInfo{inputs: []regMask{fp, pairReg}}
 		first7  = buildReg("R3 R4 R5 R6 R7 R8 R9")
 	)
 	ops := []opData{
@@ -566,13 +567,23 @@ func init() {
 		{name: "DARITHQVarDRN", argLength: 3, reg: dfpFPPP, aux: "Int8", unsafePoint: true},
 		{name: "DTSTDCQ", argLength: 1, reg: dfpPcr, asm: "DTSTDCQ", aux: "Int8", typ: "Flags"}, // test arg0 for the data classes in auxint (DCM); EQ on a match, LT if negative
 		{name: "DTSTEXQ", argLength: 2, reg: dfpPPcr, asm: "DTSTEXQ", typ: "Flags"},             // compare the exponents of arg0 and arg1; EQ if the same quantum
-		{name: "DXEXQ", argLength: 1, reg: dfpPF, asm: "DXEXQ", typ: "Float64"},                 // the biased exponent of arg0, or a negative code for an infinity or a NaN, as an int64
-		{name: "DIEXQ", argLength: 2, reg: dfpFPP, asm: "DIEXQ"},                                // arg1 with the biased exponent in arg0
-		{name: "DRRNDQ", argLength: 2, reg: dfpFPP, asm: "DRRNDQ", aux: "Int8"},                 // arg1 rerounded to the number of digits in arg0; auxint RMC
-		{name: "DENBCDQ", argLength: 1, reg: dfpPP, asm: "DENBCDQ"},                             // decimal128, quantum one, from the 32 unsigned BCD digits in arg0
-		{name: "DDEDPDQ", argLength: 1, reg: dfpPP, asm: "DDEDPDQ"},                             // the rightmost 32 digits of arg0 in unsigned BCD
-		{name: "DSCLIQ", argLength: 1, reg: dfpPP, asm: "DSCLIQ", aux: "Int8"},                  // arg0 with its coefficient shifted left auxint digits, the digits shifted out lost
-		{name: "DSCRIQ", argLength: 1, reg: dfpPP, asm: "DSCRIQ", aux: "Int8"},                  // arg0 with its coefficient shifted right auxint digits, the digits shifted out lost
+		{name: "DTSTSFQ", argLength: 2, reg: dfpFPcr, asm: "DTSTSFQ", typ: "Flags"},             // compare the reference significance arg0 (fixed) with the digits of arg1; EQ if equal
+		// DRINTNQ (R=0, RMC=11), DRDPQ and DCFFIX in the direction auxint
+		// encodes as FPSCR[DRN], or, for the VarDRN forms, in arg0 shifted
+		// left 32, set before the instruction and cleared after it.
+		{name: "DRINTNQDRN", argLength: 1, reg: dfpPP, aux: "Int8", unsafePoint: true},
+		{name: "DRINTNQVarDRN", argLength: 2, reg: dfpFPP, unsafePoint: true},
+		{name: "DRDPQDRN", argLength: 1, reg: dfpPP, aux: "Int8", unsafePoint: true},
+		{name: "DRDPQVarDRN", argLength: 2, reg: dfpFPP, unsafePoint: true},
+		{name: "DCFFIXDRN", argLength: 1, reg: fp11, aux: "Int8", typ: "Float64", unsafePoint: true},
+		{name: "DCFFIXVarDRN", argLength: 2, reg: fp21, typ: "Float64", unsafePoint: true},
+		{name: "DXEXQ", argLength: 1, reg: dfpPF, asm: "DXEXQ", typ: "Float64"}, // the biased exponent of arg0, or a negative code for an infinity or a NaN, as an int64
+		{name: "DIEXQ", argLength: 2, reg: dfpFPP, asm: "DIEXQ"},                // arg1 with the biased exponent in arg0
+		{name: "DRRNDQ", argLength: 2, reg: dfpFPP, asm: "DRRNDQ", aux: "Int8"}, // arg1 rerounded to the number of digits in arg0; auxint RMC
+		{name: "DENBCDQ", argLength: 1, reg: dfpPP, asm: "DENBCDQ"},             // decimal128, quantum one, from the 32 unsigned BCD digits in arg0
+		{name: "DDEDPDQ", argLength: 1, reg: dfpPP, asm: "DDEDPDQ"},             // the rightmost 32 digits of arg0 in unsigned BCD
+		{name: "DSCLIQ", argLength: 1, reg: dfpPP, asm: "DSCLIQ", aux: "Int8"},  // arg0 with its coefficient shifted left auxint digits, the digits shifted out lost
+		{name: "DSCRIQ", argLength: 1, reg: dfpPP, asm: "DSCRIQ", aux: "Int8"},  // arg0 with its coefficient shifted right auxint digits, the digits shifted out lost
 
 		{name: "CMP", argLength: 2, reg: gp2cr, asm: "CMP", typ: "Flags"},     // arg0 compare to arg1
 		{name: "CMPU", argLength: 2, reg: gp2cr, asm: "CMPU", typ: "Flags"},   // arg0 compare to arg1

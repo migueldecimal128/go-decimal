@@ -936,11 +936,13 @@ func ssaGenValue(s *ssagen.State, v *ssa.Value) {
 		ssaop.OpPPC64DCTFIXQ, ssaop.OpPPC64DRINTNQ, ssaop.OpPPC64DQUAQ, ssaop.OpPPC64DQUAQDRN,
 		ssaop.OpPPC64DQUAQVarDRN, ssaop.OpPPC64DARITHQDRN, ssaop.OpPPC64DARITHQVarDRN, ssaop.OpPPC64DTSTDCQ, ssaop.OpPPC64DTSTEXQ, ssaop.OpPPC64DXEXQ,
 		ssaop.OpPPC64DIEXQ, ssaop.OpPPC64DRRNDQ, ssaop.OpPPC64DDEDPDQ, ssaop.OpPPC64DENBCDQ,
-		ssaop.OpPPC64DSCLIQ, ssaop.OpPPC64DSCRIQ:
+		ssaop.OpPPC64DSCLIQ, ssaop.OpPPC64DSCRIQ, ssaop.OpPPC64DTSTSFQ, ssaop.OpPPC64DRINTNQDRN,
+		ssaop.OpPPC64DRINTNQVarDRN, ssaop.OpPPC64DRDPQDRN, ssaop.OpPPC64DRDPQVarDRN:
 		dfp128(s, v)
 
 	case ssaop.OpPPC64DRINTN, ssaop.OpPPC64DRINTNDRN, ssaop.OpPPC64DRINTNVarDRN, ssaop.OpPPC64DQUA, ssaop.OpPPC64DQUADRN,
-		ssaop.OpPPC64DQUAVarDRN, ssaop.OpPPC64DARITHDRN, ssaop.OpPPC64DARITHVarDRN, ssaop.OpPPC64DXEX, ssaop.OpPPC64DIEX:
+		ssaop.OpPPC64DQUAVarDRN, ssaop.OpPPC64DARITHDRN, ssaop.OpPPC64DARITHVarDRN, ssaop.OpPPC64DXEX, ssaop.OpPPC64DIEX,
+		ssaop.OpPPC64DCFFIXDRN, ssaop.OpPPC64DCFFIXVarDRN:
 		dfp64(s, v)
 
 	case ssaop.OpPPC64FCMPU, ssaop.OpPPC64DCMPU, ssaop.OpPPC64CMP, ssaop.OpPPC64CMPW, ssaop.OpPPC64CMPU, ssaop.OpPPC64CMPWU:
@@ -2439,6 +2441,19 @@ func dfp64(s *ssagen.State, v *ssa.Value) {
 		p.Reg = args[0].Reg()
 		p.To = dfpReg(v.Reg())
 		dfpSetDRN(s, 0)
+	case ssaop.OpPPC64DCFFIXDRN, ssaop.OpPPC64DCFFIXVarDRN:
+		// FPSCR[DRN] set, FRT = DCFFIX FRB, FPSCR[DRN] cleared.
+		args := v.Args
+		if v.Op == ssaop.OpPPC64DCFFIXDRN {
+			dfpSetDRN(s, v.AuxInt&7)
+		} else {
+			dfpSetVarDRN(s, args[0])
+			args = args[1:]
+		}
+		p := s.Prog(ppc64.ADCFFIX)
+		p.From = dfpReg(args[0].Reg())
+		p.To = dfpReg(v.Reg())
+		dfpSetDRN(s, 0)
 	case ssaop.OpPPC64DXEX:
 		p := s.Prog(ppc64.ADXEX)
 		p.From = dfpReg(v.Args[0].Reg())
@@ -2514,6 +2529,33 @@ func dfp128(s *ssagen.State, v *ssa.Value) {
 		p.Reg = pair(v.Args[0])
 		p.AddRestSourceConst(v.AuxInt & 3)
 		p.To = reg(pair(v))
+	case ssaop.OpPPC64DRINTNQDRN, ssaop.OpPPC64DRINTNQVarDRN, ssaop.OpPPC64DRDPQDRN, ssaop.OpPPC64DRDPQVarDRN:
+		// FPSCR[DRN] set, FRT = DRINTNQ 0, FRB, 3 (by FPSCR[DRN]) or
+		// DRDPQ FRB, FPSCR[DRN] cleared.
+		args := v.Args
+		if v.Op == ssaop.OpPPC64DRINTNQDRN || v.Op == ssaop.OpPPC64DRDPQDRN {
+			mtfsfi(v.AuxInt & 7)
+		} else {
+			mtfsf(args[0])
+			args = args[1:]
+		}
+		if v.Op == ssaop.OpPPC64DRDPQDRN || v.Op == ssaop.OpPPC64DRDPQVarDRN {
+			p := s.Prog(ppc64.ADRDPQ)
+			p.From = reg(pair(args[0]))
+			p.To = reg(pair(v))
+		} else {
+			p := s.Prog(ppc64.ADRINTNQ)
+			p.From = obj.Addr{Type: obj.TYPE_CONST, Offset: 0}
+			p.Reg = pair(args[0])
+			p.AddRestSourceConst(3)
+			p.To = reg(pair(v))
+		}
+		mtfsfi(0)
+	case ssaop.OpPPC64DTSTSFQ:
+		// CR0 = DTSTSFQ FRA (the reference significance, arg0), FRB.
+		p := s.Prog(ppc64.ADTSTSFQ)
+		p.From = reg(v.Args[0].Reg())
+		p.To = reg(pair(v.Args[1]))
 	case ssaop.OpPPC64DIEXQ:
 		// FRT = DIEXQ FRA (the biased exponent, arg0), FRB (arg1).
 		p := s.Prog(ppc64.ADIEXQ)

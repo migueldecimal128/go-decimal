@@ -489,6 +489,10 @@ var optabBase = []Optab{
 	{as: AFCMPO, a1: C_FREG, a2: C_CREG, a6: C_FREG, type_: 70, size: 4},
 	{as: ADCMPOQ, a1: C_FREGP, a6: C_FREGP, type_: 70, size: 4},
 	{as: ADCMPOQ, a1: C_FREGP, a2: C_CREG, a6: C_FREGP, type_: 70, size: 4},
+	{as: ADTSTSF, a1: C_FREG, a6: C_FREG, type_: 70, size: 4},
+	{as: ADTSTSF, a1: C_FREG, a2: C_CREG, a6: C_FREG, type_: 70, size: 4},
+	{as: ADTSTSFQ, a1: C_FREG, a6: C_FREGP, type_: 70, size: 4},
+	{as: ADTSTSFQ, a1: C_FREG, a2: C_CREG, a6: C_FREGP, type_: 70, size: 4},
 	{as: ATW, a1: C_32CON, a2: C_REG, a6: C_REG, type_: 60, size: 4},
 	{as: ATW, a1: C_32CON, a2: C_REG, a6: C_S16CON, type_: 61, size: 4},
 	{as: ADCBF, a1: C_SOREG, type_: 43, size: 4},
@@ -1954,6 +1958,8 @@ func buildop(ctxt *obj.Link) {
 
 		case ADRINTNQ:
 			opset(ADRINTXQ, r0)
+
+		case ADTSTSF, ADTSTSFQ: /* DFP test significance: FRA, the reference significance (a fixed-point FPR), [CR,] FRB */
 
 		case ADSCLI: /* Z22-form DFP op $sh,fra,frt */
 			opset(ADSCRI, r0)
@@ -4181,6 +4187,10 @@ func (c *ctxt9) oprrr(a obj.As) uint32 {
 		return OPVCC(59, 162, 0, 0)
 	case ADTSTEXQ:
 		return OPVCC(63, 162, 0, 0)
+	case ADTSTSF:
+		return OPVCC(59, 674, 0, 0)
+	case ADTSTSFQ:
+		return OPVCC(63, 674, 0, 0)
 	case ADXEX:
 		return OPVCC(59, 354, 0, 0)
 	case ADXEXQ:

@@ -646,7 +646,7 @@ var genericOps = []opData{
 	// VarDRN forms (the operand arg1), in arg0 shifted left 32, as
 	// DPDQuantizeDRN128 and DPDQuantizeVarDRN128 take it; on a target whose
 	// instructions take any direction in a field of their own
-	// (ir.DecimalDPDRoundingField).
+	// (ir.DecimalDPDRoundingField) or on ppc64le.
 	{name: "DPDRoundToIntegralDRN128", argLength: 1, aux: "Int8"},
 	{name: "DPDRoundToIntegralVarDRN128", argLength: 2},
 	{name: "DPDNarrowDRN", argLength: 1, aux: "Int8", typ: "UInt64"},
@@ -711,6 +711,9 @@ var genericOps = []opData{
 	// The number of digits of the coefficient of the finite arg0, 0 for a
 	// zero coefficient, as EXTRACT SIGNIFICANCE gives it (s390x only).
 	{name: "DPDCoeffDigitLen128", argLength: 1, typ: "Int64"},
+	// Whether the coefficient of the finite arg0 has auxint digits, as DFP
+	// Test Significance Quad compares them (ppc64le only).
+	{name: "DPDHasDigits128", argLength: 1, aux: "Int8", typ: "Bool"},
 	// The coefficient of the finite arg0 shifted left (dropping the digits
 	// that leave the 34) or right (dropping the low digits) by auxint
 	// digits, 1 to 33, keeping its sign and exponent, as SHIFT

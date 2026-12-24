@@ -811,6 +811,10 @@ TEXT asmtest(SB),DUPOK|NOSPLIT,$0
 	DTSTEX F1, F3, CR2              // DTSTEX F1,CR2,F3 // ed011944
 	DTSTEXQ F0, F2                  // fc001144
 	DTSTEXQ F0, F2, CR0             // DTSTEXQ F0,CR0,F2 // fc001144
+	DTSTSF F1, F3                   // ec011d44
+	DTSTSF F1, F3, CR2              // DTSTSF F1,CR2,F3 // ed011d44
+	DTSTSFQ F5, F2                  // fc051544
+	DTSTSFQ F5, F2, CR1             // DTSTSFQ F5,CR1,F2 // fc851544
 	DCTDP F1, F2                    // ec400a04
 	DCTQPQ F1, F2                   // fc400a04
 	DRSP F1, F2                     // ec400e04

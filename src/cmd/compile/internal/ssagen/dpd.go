@@ -401,14 +401,12 @@ func (s *state) dpdRounding(n *ir.CallExpr, args []*ssa.Value, integral bool, fa
 		if rmc, ok := dpdIntegralRMC[bid.RoundingDirection(mode.AuxInt)]; ok && mode.Op == ssaop.OpConst8 {
 			return s.dpdOut128(n.Type(), s.newValue1I(ssaop.OpDPDRoundToIntegral128, d128, int64(rmc), xn))
 		}
-		if ir.DecimalDPDRoundingField() {
-			// Round05Up, or a direction in a register.
-			if mode.Op == ssaop.OpConst8 {
-				return s.dpdOut128(n.Type(), s.newValue1I(ssaop.OpDPDRoundToIntegralDRN128, d128, int64(dpdDRN[bid.RoundingDirection(mode.AuxInt)]), xn))
-			}
-			return s.dpdOut128(n.Type(), s.newValue2(ssaop.OpDPDRoundToIntegralVarDRN128, d128, s.dpdVarDRN(mode), xn))
+		// A direction RMC does not encode, or one in a register: in the
+		// rounding field (s390x) or FPSCR[DRN] (ppc64le).
+		if mode.Op == ssaop.OpConst8 {
+			return s.dpdOut128(n.Type(), s.newValue1I(ssaop.OpDPDRoundToIntegralDRN128, d128, int64(dpdDRN[bid.RoundingDirection(mode.AuxInt)]), xn))
 		}
-		return s.rtcall(fallback, true, []*types.Type{n.Type()}, args...)[0]
+		return s.dpdOut128(n.Type(), s.newValue2(ssaop.OpDPDRoundToIntegralVarDRN128, d128, s.dpdVarDRN(mode), xn))
 	}
 	// DQUA's FRA is y, and between two NaNs it propagates FRA's unless
 	// only FRB's is signaling (section 5.4.2). IBM Z's QUANTIZE does the
@@ -493,8 +491,8 @@ func (s *state) dpdArithDirNative(op int, xn, yn, mode *ssa.Value) *ssa.Value {
 	return s.newValue3I(ssaop.OpDPDArithVarDRN128, d128, int64(op), s.dpdVarDRN(mode), xn, yn)
 }
 
-// dpdDirOp returns op in the rounding direction mode on a target with
-// rounding fields (ir.DecimalDPDRoundingField): opDRN with the direction's
+// dpdDirOp returns op in the rounding direction mode on a DPD target:
+// opDRN with the direction's
 // FPSCR[DRN] in auxint for a constant mode, opVar with it in a register
 // otherwise, on the operand x, which is of type t, the result's.
 func (s *state) dpdDirOp(t *types.Type, opDRN, opVar ssaop.Op, x, mode *ssa.Value) *ssa.Value {
@@ -505,9 +503,8 @@ func (s *state) dpdDirOp(t *types.Type, opDRN, opVar ssaop.Op, x, mode *ssa.Valu
 }
 
 // dpdQuoQuantize returns x / y rounded once, in the rounding direction
-// mode, to the exponent of q, all decimal128, on a target with rounding
-// fields (ir.DecimalDPDRoundingField), or calls fallback, the portable
-// function, with args.
+// mode, to the exponent of q, all decimal128, on a DPD target, or calls
+// fallback, the portable function, with args.
 //
 // The quotient is rounded to the format's precision with Round05Up
 // ("round to prepare for shorter precision"), which leaves an inexact
@@ -530,14 +527,25 @@ func (s *state) dpdQuoQuantize(n *ir.CallExpr, x, y, q, mode *ssa.Value, fallbac
 	xn, yn, qn := s.dpdIn128(x), s.dpdIn128(y), s.dpdIn128(q)
 	quo := s.newValue2I(ssaop.OpDPDArithDRN128, d128, 3<<3|int64(dpdDRN[bid.Round05Up]), xn, yn)
 	var r *ssa.Value
-	if mode.Op == ssaop.OpConst8 {
+	rmc, ok := dpdQuantizeRMC[bid.RoundingDirection(mode.AuxInt)]
+	switch {
+	case ok && mode.Op == ssaop.OpConst8 && !ir.DecimalDPDRoundingField():
+		r = s.newValue2I(ssaop.OpDPDQuantize128, d128, int64(rmc), quo, qn)
+	case mode.Op == ssaop.OpConst8:
 		r = s.newValue2I(ssaop.OpDPDQuantizeDRN128, d128, int64(dpdDRN[bid.RoundingDirection(mode.AuxInt)]), quo, qn)
-	} else {
+	default:
 		r = s.newValue3(ssaop.OpDPDQuantizeVarDRN128, d128, s.dpdVarDRN(mode), quo, qn)
 	}
 	e := s.newValue1(ssaop.OpDPDExtractExp128, i64, quo)
 	atQ := s.newValue2(ssaop.OpEq64, bl, e, s.newValue1(ssaop.OpDPDExtractExp128, i64, qn))
-	full := s.newValue2(ssaop.OpEq64, bl, s.newValue1(ssaop.OpDPDCoeffDigitLen128, i64, quo), s.constInt64(i64, 34))
+	// 34 digits: EXTRACT SIGNIFICANCE on s390x, DFP Test Significance on
+	// ppc64le.
+	var full *ssa.Value
+	if ir.DecimalDPDRoundingField() {
+		full = s.newValue2(ssaop.OpEq64, bl, s.newValue1(ssaop.OpDPDCoeffDigitLen128, i64, quo), s.constInt64(i64, 34))
+	} else {
+		full = s.newValue1I(ssaop.OpDPDHasDigits128, bl, 34, quo)
+	}
 	least := s.newValue2(ssaop.OpEq64, bl, e, s.constInt64(i64, 0))
 	slow := s.newValue2(ssaop.OpAndB, bl, atQ, s.newValue2(ssaop.OpOrB, bl, full, least))
 	slow = s.newValue2(ssaop.OpOrB, bl, slow, s.newValue1I(ssaop.OpDPDTestDataClass128, bl, 0x03, r))

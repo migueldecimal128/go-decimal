@@ -109,6 +109,8 @@ var Anames = []string{
 	"DTSTDCQ",
 	"DTSTEX",
 	"DTSTEXQ",
+	"DTSTSF",
+	"DTSTSFQ",
 	"DXEX",
 	"DXEXQ",
 	"MODUD",
