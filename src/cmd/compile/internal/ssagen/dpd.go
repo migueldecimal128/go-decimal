@@ -411,7 +411,10 @@ func (s *state) dpdRounding(n *ir.CallExpr, args []*ssa.Value, integral bool, fa
 		return s.rtcall(fallback, true, []*types.Type{n.Type()}, args...)[0]
 	}
 	// DQUA's FRA is y, and between two NaNs it propagates FRA's unless
-	// only FRB's is signaling (section 5.4.2), where the kernel propagates
+	// only FRB's is signaling (section 5.4.2). IBM Z's QUANTIZE does the
+	// same with y its second operand and x its third: the second's NaN
+	// unless only the third's is signaling (Principles of Operation,
+	// SA22-7832-14, Figure 20-27, page 20-51). The kernel propagates
 	// x's unless only y's is (ubdNaN2, the General Decimal Arithmetic
 	// Specification's rule). They differ only when x and y are both NaNs
 	// and both quiet or both signaling: there the result is x's NaN made
