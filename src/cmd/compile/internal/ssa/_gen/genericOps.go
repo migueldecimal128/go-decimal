@@ -655,10 +655,14 @@ var genericOps = []opData{
 	{name: "DPDFromInt64VarDRN", argLength: 2, typ: "UInt64"},
 	{name: "DPDFromUint64DRN", argLength: 1, aux: "Int8", typ: "UInt64"},
 	{name: "DPDFromUint64VarDRN", argLength: 2, typ: "UInt64"},
+	// The decimal64 forms of DPDRoundToIntegral128 and DPDQuantize128, with
+	// the same auxints, on a target with rounding-mode controls
+	// (!ir.DecimalDPDRoundingField).
+	{name: "DPDRoundToIntegral64", argLength: 1, aux: "Int8", typ: "UInt64"},
+	{name: "DPDQuantize64", argLength: 2, aux: "Int8", typ: "UInt64"},
 	// The decimal64 forms of DPDArithDRN128, DPDArithVarDRN128,
 	// DPDQuantizeDRN128, DPDQuantizeVarDRN128, DPDRoundToIntegralDRN128 and
-	// DPDRoundToIntegralVarDRN128, with the same auxints and arguments, on
-	// a target with rounding fields (ir.DecimalDPDRoundingField).
+	// DPDRoundToIntegralVarDRN128, with the same auxints and arguments.
 	{name: "DPDArithDRN64", argLength: 2, aux: "Int8", typ: "UInt64"},
 	{name: "DPDArithVarDRN64", argLength: 3, aux: "Int8", typ: "UInt64"},
 	{name: "DPDQuantizeDRN64", argLength: 2, aux: "Int8", typ: "UInt64"},

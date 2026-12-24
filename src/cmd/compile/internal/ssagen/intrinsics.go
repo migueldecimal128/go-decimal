@@ -296,17 +296,16 @@ func initIntrinsics(cfg *intrinsicBuildConfig) {
 			}, sys.ArchS390X)
 	}
 
-	// decimal64 on s390x: the rounding functions, quantize and the
-	// RoundingDirection methods are the long DFP instructions (FIDTR,
-	// QADTR, ADTRA, SDTRA, MDTRA, DDTRA) with the direction in the
-	// rounding field, or in the FPC's DFP rounding mode when it is not a
-	// constant (see dpdRounding64).
+	// decimal64 on the DPD targets: the rounding functions, quantize and
+	// the RoundingDirection methods are the long DFP instructions (FIDTR,
+	// QADTR, ADTRA, SDTRA, MDTRA, DDTRA on s390x; DRINTN, DQUA, DADD,
+	// DSUB, DMUL, DDIV on ppc64le) in the direction (see dpdRounding64).
 	addDPD("internal/decimal", "integral64", func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
 		return s.dpdRounding64(n.Type(), args[0], nil, args[1])
-	}, sys.ArchS390X)
+	}, sys.ArchPPC64LE, sys.ArchS390X)
 	addDPD("internal/decimal", "quantize64", func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
 		return s.dpdRounding64(n.Type(), args[0], args[1], args[2])
-	}, sys.ArchS390X)
+	}, sys.ArchPPC64LE, sys.ArchS390X)
 	for _, op := range []struct {
 		name string
 		mode bid.RoundingDirection
@@ -319,31 +318,31 @@ func initIntrinsics(cfg *intrinsicBuildConfig) {
 			func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
 				// (dict, x)
 				return s.dpdRounding64(n.Type(), args[1], nil, s.constInt8(types.Types[types.TUINT8], int8(op.mode)))
-			}, sys.ArchS390X)
+			}, sys.ArchPPC64LE, sys.ArchS390X)
 	}
 	addDPD("math/decimal", "RoundingDirection.Quantize[go.shape.decimal64]",
 		func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
 			// (rd, dict, x, y)
 			return s.dpdRounding64(n.Type(), args[2], args[3], args[0])
-		}, sys.ArchS390X)
+		}, sys.ArchPPC64LE, sys.ArchS390X)
 	addDPD("math/decimal", "RoundingDirection.ToIntegral[go.shape.decimal64]",
 		func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
 			// (rd, dict, x)
 			return s.dpdRounding64(n.Type(), args[2], nil, args[0])
-		}, sys.ArchS390X)
+		}, sys.ArchPPC64LE, sys.ArchS390X)
 	for op, name := range []string{"Add", "Sub", "Mul", "Quo"} {
 		addDPD("math/decimal", "RoundingDirection."+name+"[go.shape.decimal64]",
 			func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
 				// (rd, dict, x, y)
 				return s.dpdArithDir64(n.Type(), op, args[2], args[3], args[0])
-			}, sys.ArchS390X)
+			}, sys.ArchPPC64LE, sys.ArchS390X)
 	}
 	addDPD("math/decimal", "RoundingDirection.QuoQuantize[go.shape.decimal64]",
 		func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
 			// (rd, dict, x, y, q)
 			fallback := base.PkgLinksym("internal/decimal", "quoQuantize64", s.f.ABIDefault.Which())
 			return s.dpdQuoQuantize64(n, args[2], args[3], args[4], args[0], fallback)
-		}, sys.ArchS390X)
+		}, sys.ArchPPC64LE, sys.ArchS390X)
 
 	// On the DPD targets, the class predicates, sameQuantum and the finite
 	// quantum of internal/bid's DPD functions are DFP instructions (see

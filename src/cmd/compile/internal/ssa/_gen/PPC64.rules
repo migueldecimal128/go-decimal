@@ -340,6 +340,19 @@
 (DPDLess64 x y) => (FLessThan (DCMPU (MTVSRD x) (MTVSRD y)))
 (DPDLeq64 x y) => (FLessEqual (DCMPU (MTVSRD x) (MTVSRD y)))
 (DPDFromInt64 x) => (MFVSRD (DCFFIX (MTVSRD x)))
+// The decimal64 rounding of RoundingDirection's methods: a direction with
+// a rounding-mode control of its own (DPDRoundToIntegral64, DPDQuantize64),
+// or FPSCR[DRN] set and cleared around the instruction.
+(DPDRoundToIntegral64 [m] x) => (MFVSRD (DRINTN [m] (MTVSRD x)))
+(DPDRoundToIntegralDRN64 [m] x) => (MFVSRD (DRINTNDRN [m] (MTVSRD x)))
+(DPDRoundToIntegralVarDRN64 r x) => (MFVSRD (DRINTNVarDRN (MTVSRD r) (MTVSRD x)))
+(DPDQuantize64 [m] x y) => (MFVSRD (DQUA [m] (MTVSRD x) (MTVSRD y)))
+(DPDQuantizeDRN64 [m] x y) => (MFVSRD (DQUADRN [m] (MTVSRD x) (MTVSRD y)))
+(DPDQuantizeVarDRN64 r x y) => (MFVSRD (DQUAVarDRN (MTVSRD r) (MTVSRD x) (MTVSRD y)))
+(DPDArithDRN64 [m] x y) => (MFVSRD (DARITHDRN [m] (MTVSRD x) (MTVSRD y)))
+(DPDArithVarDRN64 [m] r x y) => (MFVSRD (DARITHVarDRN [m] (MTVSRD r) (MTVSRD x) (MTVSRD y)))
+(DPDExtractExp64 x) => (MFVSRD (DXEX (MTVSRD x)))
+(DPDInsertBiasedExp64 e x) => (MFVSRD (DIEX (MTVSRD e) (MTVSRD x)))
 // decimal128 ops on whole values, in pair registers. An integer or a
 // decimal64 moves between a GPR and an FPR, the exponent of DIEXQ and
 // DRRNDQ too.

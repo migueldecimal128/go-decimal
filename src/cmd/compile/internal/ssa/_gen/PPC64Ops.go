@@ -519,9 +519,23 @@ func init() {
 		{name: "DMUL", argLength: 2, reg: fp21, asm: "DMUL", typ: "Float64"},
 		{name: "DDIV", argLength: 2, reg: fp21, asm: "DDIV", typ: "Float64"},
 		{name: "DCMPU", argLength: 2, reg: fp2cr, asm: "DCMPU", typ: "Flags"},
-		{name: "DCFFIX", argLength: 1, reg: fp11, asm: "DCFFIX", typ: "Float64"}, // int64 in arg0 to decimal64, rounding by FPSCR[DRN]
-		{name: "DCTFIX", argLength: 1, reg: fp11, asm: "DCTFIX", typ: "Float64"}, // decimal64 arg0 to int64, rounding by FPSCR[DRN]
-		{name: "DTRUNC", argLength: 1, reg: fp11, asm: "DRINTN", typ: "Float64"}, // decimal64 arg0 rounded to an integral value toward zero
+		{name: "DCFFIX", argLength: 1, reg: fp11, asm: "DCFFIX", typ: "Float64"},              // int64 in arg0 to decimal64, rounding by FPSCR[DRN]
+		{name: "DCTFIX", argLength: 1, reg: fp11, asm: "DCTFIX", typ: "Float64"},              // decimal64 arg0 to int64, rounding by FPSCR[DRN]
+		{name: "DTRUNC", argLength: 1, reg: fp11, asm: "DRINTN", typ: "Float64"},              // decimal64 arg0 rounded to an integral value toward zero
+		{name: "DRINTN", argLength: 1, reg: fp11, asm: "DRINTN", aux: "Int8", typ: "Float64"}, // decimal64 arg0 to an integral value; auxint R<<2 | RMC
+		{name: "DQUA", argLength: 2, reg: fp21, asm: "DQUA", aux: "Int8", typ: "Float64"},     // decimal64 arg0 quantized to the exponent of arg1; auxint RMC
+		{name: "DXEX", argLength: 1, reg: fp11, asm: "DXEX", typ: "Float64"},                  // the biased exponent of the decimal64 arg0, or a negative code, as an int64
+		{name: "DIEX", argLength: 2, reg: fp21, asm: "DIEX", typ: "Float64"},                  // the decimal64 arg1 with the biased exponent in arg0
+		// The decimal64 forms of DQUAQDRN, DQUAQVarDRN, DARITHQDRN and
+		// DARITHQVarDRN below, with the same auxints and arguments, and of
+		// DRINTN in the direction FPSCR[DRN] holds (RMC 0b11), set and
+		// cleared as for those.
+		{name: "DQUADRN", argLength: 2, reg: fp21, aux: "Int8", typ: "Float64", unsafePoint: true},
+		{name: "DQUAVarDRN", argLength: 3, reg: fp31, typ: "Float64", unsafePoint: true},
+		{name: "DARITHDRN", argLength: 2, reg: fp21, aux: "Int8", typ: "Float64", unsafePoint: true},
+		{name: "DARITHVarDRN", argLength: 3, reg: fp31, aux: "Int8", typ: "Float64", unsafePoint: true},
+		{name: "DRINTNDRN", argLength: 1, reg: fp11, aux: "Int8", typ: "Float64", unsafePoint: true},
+		{name: "DRINTNVarDRN", argLength: 2, reg: fp21, typ: "Float64", unsafePoint: true},
 		// decimal128: each operand and result in a pair register, the
 		// instruction on the even FPR of each.
 		{name: "DADDQ", argLength: 2, reg: dfpPPP, asm: "DADDQ"}, // arg0 + arg1

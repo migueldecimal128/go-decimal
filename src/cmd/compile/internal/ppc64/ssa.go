@@ -938,6 +938,10 @@ func ssaGenValue(s *ssagen.State, v *ssa.Value) {
 		ssaop.OpPPC64DIEXQ, ssaop.OpPPC64DRRNDQ, ssaop.OpPPC64DDEDPDQ, ssaop.OpPPC64DENBCDQ:
 		dfp128(s, v)
 
+	case ssaop.OpPPC64DRINTN, ssaop.OpPPC64DRINTNDRN, ssaop.OpPPC64DRINTNVarDRN, ssaop.OpPPC64DQUA, ssaop.OpPPC64DQUADRN,
+		ssaop.OpPPC64DQUAVarDRN, ssaop.OpPPC64DARITHDRN, ssaop.OpPPC64DARITHVarDRN, ssaop.OpPPC64DXEX, ssaop.OpPPC64DIEX:
+		dfp64(s, v)
+
 	case ssaop.OpPPC64FCMPU, ssaop.OpPPC64DCMPU, ssaop.OpPPC64CMP, ssaop.OpPPC64CMPW, ssaop.OpPPC64CMPU, ssaop.OpPPC64CMPWU:
 		p := s.Prog(v.Op.Asm())
 		p.From.Type = obj.TYPE_REG
@@ -2355,6 +2359,100 @@ func spillArgReg(pp *objw.Progs, p *obj.Prog, f *ssa.Func, t *types.Type, reg in
 	return p
 }
 
+// dfpReg is the register operand r.
+func dfpReg(r int16) obj.Addr { return obj.Addr{Type: obj.TYPE_REG, Reg: r} }
+
+// dfpSetDRN sets FPSCR[DRN] to u, and dfpSetVarDRN to bits 34:32 of the
+// FPR a: DRN is FPSCR field 7 of the upper word (W=1), whose reserved bit
+// 28 is written 0.
+func dfpSetDRN(s *ssagen.State, u int64) {
+	p := s.Prog(ppc64.AMTFSFI)
+	p.From = obj.Addr{Type: obj.TYPE_CONST, Offset: u}
+	p.AddRestSourceConst(1) // W
+	p.To = obj.Addr{Type: obj.TYPE_CONST, Offset: 7}
+}
+
+func dfpSetVarDRN(s *ssagen.State, a *ssa.Value) {
+	p := s.Prog(ppc64.AMTFSF)
+	p.From = dfpReg(a.Reg())
+	p.AddRestSourceArgs([]obj.Addr{{Type: obj.TYPE_CONST, Offset: 0}, {Type: obj.TYPE_CONST, Offset: 1}}) // L, W
+	p.To = obj.Addr{Type: obj.TYPE_CONST, Offset: 1}                                                      // FLM: field 7
+}
+
+// dfp64 emits the decimal64 rounding ops: DRINTN, DQUA, DXEX and DIEX, and
+// the forms that set FPSCR[DRN] around DRINTN, DQUA or an arithmetic
+// instruction and clear it after (see dfp128's DQUAQDRN and DARITHQDRN).
+// Every operand is in an FPR.
+func dfp64(s *ssagen.State, v *ssa.Value) {
+	switch v.Op {
+	case ssaop.OpPPC64DRINTN, ssaop.OpPPC64DRINTNDRN, ssaop.OpPPC64DRINTNVarDRN:
+		// FRT = DRINTN R, FRB, RMC.
+		args, r, rmc := v.Args, v.AuxInt>>2&1, v.AuxInt&3
+		switch v.Op {
+		case ssaop.OpPPC64DRINTNDRN:
+			dfpSetDRN(s, v.AuxInt&7)
+			r, rmc = 0, 3
+		case ssaop.OpPPC64DRINTNVarDRN:
+			dfpSetVarDRN(s, args[0])
+			args, r, rmc = args[1:], 0, 3
+		}
+		p := s.Prog(ppc64.ADRINTN)
+		p.From = obj.Addr{Type: obj.TYPE_CONST, Offset: r}
+		p.Reg = args[0].Reg()
+		p.AddRestSourceConst(rmc)
+		p.To = dfpReg(v.Reg())
+		if v.Op != ssaop.OpPPC64DRINTN {
+			dfpSetDRN(s, 0)
+		}
+	case ssaop.OpPPC64DQUA, ssaop.OpPPC64DQUADRN, ssaop.OpPPC64DQUAVarDRN:
+		// FRT = DQUA FRA (the exponent's source), FRB (the value), RMC.
+		args, rmc := v.Args, v.AuxInt&3
+		switch v.Op {
+		case ssaop.OpPPC64DQUADRN:
+			dfpSetDRN(s, v.AuxInt&7)
+			rmc = 3
+		case ssaop.OpPPC64DQUAVarDRN:
+			dfpSetVarDRN(s, args[0])
+			args, rmc = args[1:], 3
+		}
+		p := s.Prog(ppc64.ADQUA)
+		p.From = dfpReg(args[1].Reg())
+		p.Reg = args[0].Reg()
+		p.AddRestSourceConst(rmc)
+		p.To = dfpReg(v.Reg())
+		if v.Op != ssaop.OpPPC64DQUA {
+			dfpSetDRN(s, 0)
+		}
+	case ssaop.OpPPC64DARITHDRN, ssaop.OpPPC64DARITHVarDRN:
+		// FPSCR[DRN] set, FRT = FRA op FRB (arg0 op arg1, as for DADD),
+		// FPSCR[DRN] cleared.
+		args, arith := v.Args, v.AuxInt>>3&3
+		if v.Op == ssaop.OpPPC64DARITHDRN {
+			dfpSetDRN(s, v.AuxInt&7)
+		} else {
+			dfpSetVarDRN(s, args[0])
+			args, arith = args[1:], v.AuxInt&3
+		}
+		p := s.Prog([...]obj.As{ppc64.ADADD, ppc64.ADSUB, ppc64.ADMUL, ppc64.ADDIV}[arith])
+		p.From = dfpReg(args[1].Reg())
+		p.Reg = args[0].Reg()
+		p.To = dfpReg(v.Reg())
+		dfpSetDRN(s, 0)
+	case ssaop.OpPPC64DXEX:
+		p := s.Prog(ppc64.ADXEX)
+		p.From = dfpReg(v.Args[0].Reg())
+		p.To = dfpReg(v.Reg())
+	case ssaop.OpPPC64DIEX:
+		// FRT = DIEX FRA (the biased exponent, arg0), FRB (arg1).
+		p := s.Prog(ppc64.ADIEX)
+		p.From = dfpReg(v.Args[1].Reg())
+		p.Reg = v.Args[0].Reg()
+		p.To = dfpReg(v.Reg())
+	default:
+		v.Fatalf("dfp64: unexpected op %v", v.Op)
+	}
+}
+
 // dfp128 generates a decimal128 operation on POWER's decimal floating-point
 // unit. Each decimal128 operand and result is in a pair register, which the
 // instruction names by its even FPR; a decimal64, an integer or an exponent
@@ -2364,22 +2462,9 @@ func dfp128(s *ssagen.State, v *ssa.Value) {
 		even, _ := a.PairRegs()
 		return even
 	}
-	reg := func(r int16) obj.Addr { return obj.Addr{Type: obj.TYPE_REG, Reg: r} }
-	// mtfsfi sets FPSCR[DRN] to u, and mtfsf to bits 34:32 of the FPR a:
-	// DRN is FPSCR field 7 of the upper word (W=1), whose reserved bit 28
-	// is written 0.
-	mtfsfi := func(u int64) {
-		p := s.Prog(ppc64.AMTFSFI)
-		p.From = obj.Addr{Type: obj.TYPE_CONST, Offset: u}
-		p.AddRestSourceConst(1) // W
-		p.To = obj.Addr{Type: obj.TYPE_CONST, Offset: 7}
-	}
-	mtfsf := func(a *ssa.Value) {
-		p := s.Prog(ppc64.AMTFSF)
-		p.From = reg(a.Reg())
-		p.AddRestSourceArgs([]obj.Addr{{Type: obj.TYPE_CONST, Offset: 0}, {Type: obj.TYPE_CONST, Offset: 1}}) // L, W
-		p.To = obj.Addr{Type: obj.TYPE_CONST, Offset: 1}                                                      // FLM: field 7
-	}
+	reg := dfpReg
+	mtfsfi := func(u int64) { dfpSetDRN(s, u) }
+	mtfsf := func(a *ssa.Value) { dfpSetVarDRN(s, a) }
 	switch v.Op {
 	case ssaop.OpPPC64DADDQ, ssaop.OpPPC64DSUBQ, ssaop.OpPPC64DMULQ, ssaop.OpPPC64DDIVQ:
 		// FRT = FRA op FRB: arg0 op arg1.

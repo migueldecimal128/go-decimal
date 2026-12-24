@@ -523,39 +523,48 @@ func QuoQuantizeTiesToAway128(x, y, q decimal128) decimal128 {
 
 // On linux/s390x the same methods on decimal64, and its rounding
 // functions, are the long DFP instructions, the direction in their
-// rounding field or in the FPC's DFP rounding mode.
+// rounding field or in the FPC's DFP rounding mode; on linux/ppc64le they
+// are too, the direction in DRINTN's or DQUA's rounding-mode control or in
+// FPSCR[DRN].
 func AddTowardPositive64(x, y decimal64) decimal64 {
 	// s390x:"ADTRA [$]10," -"SRNMT" -"CALL"
+	// ppc64le:"MTFSFI [$]2, [$]1, [$]7" "DADD" "MTFSFI [$]0, [$]1, [$]7" -"CALL"
 	return decimal.RoundTowardPositive.Add(x, y)
 }
 
 func QuoVarDirection64(x, y decimal64, d decimal.RoundingDirection) decimal64 {
 	// s390x:"SRNMT [(]R[0-9]+[)]" "DDTRA [$]0," "SRNMT [$]0" -"CALL"
+	// ppc64le:"MTFSF F[0-9]+, [$]0, [$]1, [$]1" "DDIV" "MTFSFI [$]0, [$]1, [$]7" -"CALL"
 	return d.Quo(x, y)
 }
 
 func QuantizeTiesToAway64(x decimal64) decimal64 {
 	// s390x:"QADTR [$]12," -"SRNMT" -"CALL [^r]"
+	// ppc64le:"DQUA F[0-9]+, F[0-9]+, [$]2, F[0-9]+" -"MTFSF" -"CALL [^r]"
 	return decimal.RoundTiesToAway.Quantize(x, 0.01)
 }
 
 func QuantizeVarDirection64(x, y decimal64, d decimal.RoundingDirection) decimal64 {
 	// s390x:"SRNMT [(]R[0-9]+[)]" "QADTR [$]0," "SRNMT [$]0" -"CALL [^r]"
+	// ppc64le:"MTFSF F[0-9]+, [$]0, [$]1, [$]1" "DQUA F[0-9]+, F[0-9]+, [$]3, F[0-9]+" "MTFSFI [$]0, [$]1, [$]7" -"CALL [^r]"
 	return d.Quantize(x, y)
 }
 
 func Floor64(x decimal64) decimal64 {
 	// s390x:"FIDTR [$]11," -"SRNMT" -"CALL"
+	// ppc64le:"DRINTN [$]1, F[0-9]+, [$]1, F[0-9]+" -"MTFSF" -"CALL"
 	return decimal.Floor(x)
 }
 
 func ToIntegralVarDirection64(x decimal64, d decimal.RoundingDirection) decimal64 {
 	// s390x:"SRNMT [(]R[0-9]+[)]" "FIDTR [$]0," "SRNMT [$]0" -"CALL"
+	// ppc64le:"MTFSF F[0-9]+, [$]0, [$]1, [$]1" "DRINTN [$]0, F[0-9]+, [$]3, F[0-9]+" "MTFSFI [$]0, [$]1, [$]7" -"CALL"
 	return d.ToIntegral(x)
 }
 
 func QuoQuantizeTiesToAway64(x, y, q decimal64) decimal64 {
 	// s390x:"DDTRA [$]15," "QADTR [$]12," "ESDTR" -"SRNMT"
+	// ppc64le:"MTFSFI [$]7, [$]1, [$]7" "DDIV" "DQUA F[0-9]+, F[0-9]+, [$]2, F[0-9]+" "DIEX" -"MTFSF\t"
 	return decimal.RoundTiesToAway.QuoQuantize(x, y, q)
 }
 
