@@ -476,19 +476,21 @@ var dpdArithOps = [...]ssaop.Op{ssaop.OpDPDAdd128, ssaop.OpDPDSub128, ssaop.OpDP
 // FPSCR[DRN] set before and cleared after unless mode is a constant
 // RoundTiesToEven, for which it is the operator's.
 func (s *state) dpdArithDir(t *types.Type, op int, x, y, mode *ssa.Value) *ssa.Value {
+	return s.dpdOut128(t, s.dpdArithDirNative(op, s.dpdIn128(x), s.dpdIn128(y), mode))
+}
+
+// dpdArithDirNative is dpdArithDir on the native decimal128s xn and yn,
+// with a native result.
+func (s *state) dpdArithDirNative(op int, xn, yn, mode *ssa.Value) *ssa.Value {
 	d128 := types.Types[types.TDECIMAL128]
-	xn, yn := s.dpdIn128(x), s.dpdIn128(y)
-	var r *ssa.Value
 	switch {
 	case mode.Op == ssaop.OpConst8 && dpdDRN[bid.RoundingDirection(mode.AuxInt)] == 0:
 		// RoundTiesToEven, or a direction outside the seven.
-		r = s.newValue2(dpdArithOps[op], d128, xn, yn)
+		return s.newValue2(dpdArithOps[op], d128, xn, yn)
 	case mode.Op == ssaop.OpConst8:
-		r = s.newValue2I(ssaop.OpDPDArithDRN128, d128, int64(op<<3)|int64(dpdDRN[bid.RoundingDirection(mode.AuxInt)]), xn, yn)
-	default:
-		r = s.newValue3I(ssaop.OpDPDArithVarDRN128, d128, int64(op), s.dpdVarDRN(mode), xn, yn)
+		return s.newValue2I(ssaop.OpDPDArithDRN128, d128, int64(op<<3)|int64(dpdDRN[bid.RoundingDirection(mode.AuxInt)]), xn, yn)
 	}
-	return s.dpdOut128(t, r)
+	return s.newValue3I(ssaop.OpDPDArithVarDRN128, d128, int64(op), s.dpdVarDRN(mode), xn, yn)
 }
 
 // dpdDirOp returns op in the rounding direction mode on a target with
@@ -540,6 +542,97 @@ func (s *state) dpdQuoQuantize(n *ir.CallExpr, x, y, q, mode *ssa.Value, fallbac
 	slow := s.newValue2(ssaop.OpAndB, bl, atQ, s.newValue2(ssaop.OpOrB, bl, full, least))
 	slow = s.newValue2(ssaop.OpOrB, bl, slow, s.newValue1I(ssaop.OpDPDTestDataClass128, bl, 0x03, r))
 	return s.ubdEarlyExit(n.Type(), s.newValue1(ssaop.OpNot, bl, slow), s.dpdOut128(n.Type(), r), func() *ssa.Value {
+		return s.rtcall(fallback, true, []*types.Type{n.Type()}, x, y, q, mode)[0]
+	})
+}
+
+// The decimal64 forms, on a target with rounding fields
+// (ir.DecimalDPDRoundingField), where every DFP instruction that rounds
+// takes any direction: dpdArithDir64, dpdRounding64 and dpdQuoQuantize64
+// are dpdArithDir, dpdRounding and dpdQuoQuantize for decimal64.
+
+// dpdArithOps64 are the decimal64 DPD ops of RoundingDirection's Add, Sub,
+// Mul and Quo, in the order DPDArithDRN64's auxint numbers them.
+var dpdArithOps64 = [...]ssaop.Op{ssaop.OpDPDAdd64, ssaop.OpDPDSub64, ssaop.OpDPDMul64, ssaop.OpDPDDiv64}
+
+// dpdArithDir64 returns x op y in the rounding direction mode, op indexing
+// dpdArithOps64, for decimal64: the operator's instruction for a constant
+// RoundTiesToEven, and otherwise the instruction with the direction in its
+// rounding field, or in the FPC's DFP rounding mode when mode is not a
+// constant.
+func (s *state) dpdArithDir64(t *types.Type, op int, x, y, mode *ssa.Value) *ssa.Value {
+	return s.dpdOut64(t, s.dpdArithDirNative64(op, s.dpdIn64(x), s.dpdIn64(y), mode))
+}
+
+// dpdArithDirNative64 is dpdArithDir64 on the native decimal64s xn and yn,
+// with a native result.
+func (s *state) dpdArithDirNative64(op int, xn, yn, mode *ssa.Value) *ssa.Value {
+	u64 := types.Types[types.TUINT64]
+	switch {
+	case mode.Op == ssaop.OpConst8 && dpdDRN[bid.RoundingDirection(mode.AuxInt)] == 0:
+		return s.newValue2(dpdArithOps64[op], u64, xn, yn)
+	case mode.Op == ssaop.OpConst8:
+		return s.newValue2I(ssaop.OpDPDArithDRN64, u64, int64(op<<3)|int64(dpdDRN[bid.RoundingDirection(mode.AuxInt)]), xn, yn)
+	}
+	return s.newValue3I(ssaop.OpDPDArithVarDRN64, u64, int64(op), s.dpdVarDRN(mode), xn, yn)
+}
+
+// dpdRounding64 returns the decimal64 x rounded to an integral value
+// (integral, y nil) or quantized to the exponent of y, in the rounding
+// direction mode, of type t: FIDTR or QADTR on s390x. The results are the
+// kernel's, as for decimal128 (see dpdRounding), and QADTR's NaN between
+// two NaNs is fixed up as DQUAQ's and QAXTR's are there.
+func (s *state) dpdRounding64(t *types.Type, x, y, mode *ssa.Value) *ssa.Value {
+	u64 := types.Types[types.TUINT64]
+	xn := s.dpdIn64(x)
+	if y == nil {
+		return s.dpdOut64(t, s.dpdDirOp(u64, ssaop.OpDPDRoundToIntegralDRN64, ssaop.OpDPDRoundToIntegralVarDRN64, xn, mode))
+	}
+	yn := s.dpdIn64(y)
+	var q *ssa.Value
+	if mode.Op == ssaop.OpConst8 {
+		q = s.newValue2I(ssaop.OpDPDQuantizeDRN64, u64, int64(dpdDRN[bid.RoundingDirection(mode.AuxInt)]), xn, yn)
+	} else {
+		q = s.newValue3(ssaop.OpDPDQuantizeVarDRN64, u64, s.dpdVarDRN(mode), xn, yn)
+	}
+	nanBits := s.constInt64(u64, int64(bid.NaN64))
+	yNotNaN := s.newValue1(ssaop.OpNot, types.Types[types.TBOOL], s.dpdIsNaN(yn))
+	return s.ubdEarlyExit(t, yNotNaN, s.dpdOut64(t, q), func() *ssa.Value {
+		// x's NaN made quiet when x is a NaN of y's kind (see dpdRounding).
+		bl := types.Types[types.TBOOL]
+		sBit := s.constInt64(u64, int64(bid.SignalingBit64))
+		notNaN := s.newValue2(ssaop.OpXor64, u64, s.newValue2(ssaop.OpAnd64, u64, xn, nanBits), nanBits)
+		otherKind := s.newValue2(ssaop.OpAnd64, u64, s.newValue2(ssaop.OpXor64, u64, xn, yn), sBit)
+		useX := s.newValue2(ssaop.OpEq64, bl, s.newValue2(ssaop.OpOr64, u64, notNaN, otherKind), s.constInt64(u64, 0))
+		quietMask := ^bid.SignalingBit64
+		xq := s.newValue2(ssaop.OpAnd64, u64, xn, s.constInt64(u64, int64(quietMask)))
+		return s.dpdOut64(t, s.newValue3(ssaop.OpCondSelect, u64, xq, q, useX))
+	})
+}
+
+// dpdQuoQuantize64 is dpdQuoQuantize for decimal64: DDTRA with Round05Up,
+// then QADTR in mode, and a call of fallback with x, y, q and mode where
+// the quotient's exponent is q's and it may be inexact (16 digits, or at
+// the least exponent), or the result is a NaN.
+func (s *state) dpdQuoQuantize64(n *ir.CallExpr, x, y, q, mode *ssa.Value, fallback *obj.LSym) *ssa.Value {
+	u64 := types.Types[types.TUINT64]
+	i64 := types.Types[types.TINT64]
+	bl := types.Types[types.TBOOL]
+	xn, yn, qn := s.dpdIn64(x), s.dpdIn64(y), s.dpdIn64(q)
+	quo := s.newValue2I(ssaop.OpDPDArithDRN64, u64, 3<<3|int64(dpdDRN[bid.Round05Up]), xn, yn)
+	var r *ssa.Value
+	if mode.Op == ssaop.OpConst8 {
+		r = s.newValue2I(ssaop.OpDPDQuantizeDRN64, u64, int64(dpdDRN[bid.RoundingDirection(mode.AuxInt)]), quo, qn)
+	} else {
+		r = s.newValue3(ssaop.OpDPDQuantizeVarDRN64, u64, s.dpdVarDRN(mode), quo, qn)
+	}
+	e := s.newValue1(ssaop.OpDPDExtractExp64, i64, quo)
+	atQ := s.newValue2(ssaop.OpEq64, bl, e, s.newValue1(ssaop.OpDPDExtractExp64, i64, qn))
+	full := s.newValue2(ssaop.OpEq64, bl, s.newValue1(ssaop.OpDPDCoeffDigitLen64, i64, quo), s.constInt64(i64, bid.Precision64))
+	least := s.newValue2(ssaop.OpEq64, bl, e, s.constInt64(i64, 0))
+	slow := s.newValue2(ssaop.OpAndB, bl, atQ, s.newValue2(ssaop.OpOrB, bl, full, least))
+	slow = s.newValue2(ssaop.OpOrB, bl, slow, s.dpdIsNaN(r))
+	return s.ubdEarlyExit(n.Type(), s.newValue1(ssaop.OpNot, bl, slow), s.dpdOut64(n.Type(), r), func() *ssa.Value {
 		return s.rtcall(fallback, true, []*types.Type{n.Type()}, x, y, q, mode)[0]
 	})
 }

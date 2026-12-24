@@ -521,6 +521,44 @@ func QuoQuantizeTiesToAway128(x, y, q decimal128) decimal128 {
 	return decimal.RoundTiesToAway.QuoQuantize(x, y, q)
 }
 
+// On linux/s390x the same methods on decimal64, and its rounding
+// functions, are the long DFP instructions, the direction in their
+// rounding field or in the FPC's DFP rounding mode.
+func AddTowardPositive64(x, y decimal64) decimal64 {
+	// s390x:"ADTRA [$]10," -"SRNMT" -"CALL"
+	return decimal.RoundTowardPositive.Add(x, y)
+}
+
+func QuoVarDirection64(x, y decimal64, d decimal.RoundingDirection) decimal64 {
+	// s390x:"SRNMT [(]R[0-9]+[)]" "DDTRA [$]0," "SRNMT [$]0" -"CALL"
+	return d.Quo(x, y)
+}
+
+func QuantizeTiesToAway64(x decimal64) decimal64 {
+	// s390x:"QADTR [$]12," -"SRNMT" -"CALL [^r]"
+	return decimal.RoundTiesToAway.Quantize(x, 0.01)
+}
+
+func QuantizeVarDirection64(x, y decimal64, d decimal.RoundingDirection) decimal64 {
+	// s390x:"SRNMT [(]R[0-9]+[)]" "QADTR [$]0," "SRNMT [$]0" -"CALL [^r]"
+	return d.Quantize(x, y)
+}
+
+func Floor64(x decimal64) decimal64 {
+	// s390x:"FIDTR [$]11," -"SRNMT" -"CALL"
+	return decimal.Floor(x)
+}
+
+func ToIntegralVarDirection64(x decimal64, d decimal.RoundingDirection) decimal64 {
+	// s390x:"SRNMT [(]R[0-9]+[)]" "FIDTR [$]0," "SRNMT [$]0" -"CALL"
+	return d.ToIntegral(x)
+}
+
+func QuoQuantizeTiesToAway64(x, y, q decimal64) decimal64 {
+	// s390x:"DDTRA [$]15," "QADTR [$]12," "ESDTR" -"SRNMT"
+	return decimal.RoundTiesToAway.QuoQuantize(x, y, q)
+}
+
 // On linux/ppc64le the sign operations on a decimal128 are the
 // Floating-Point Move instructions on its high word.
 func Abs128(x decimal128) decimal128 {

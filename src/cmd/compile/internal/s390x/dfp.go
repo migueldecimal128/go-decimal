@@ -85,12 +85,74 @@ func decimal128Spill(s *ssagen.State, store bool, slot *ssa.Value, hi, lo int16)
 func dfpGenValue(s *ssagen.State, v *ssa.Value) {
 	switch v.Op {
 	case ssaop.OpS390XADTRA, ssaop.OpS390XSDTRA, ssaop.OpS390XMDTRA, ssaop.OpS390XDDTRA:
-		// R1 = R2 op R3: arg0 op arg1.
+		// R1 = R2 op R3: arg0 op arg1. The rounding method in auxint, 0
+		// for ties to even.
+		m := v.AuxInt
+		if m == 0 {
+			m = dfpTiesToEven
+		}
 		p := s.Prog(v.Op.Asm())
-		p.From = constant(dfpTiesToEven)
+		p.From = constant(m)
 		p.Reg = v.Args[1].Reg()
 		p.AddRestSourceReg(v.Args[0].Reg())
 		p.To = reg(v.Reg())
+	case ssaop.OpS390XArithDTRVar, ssaop.OpS390XQADTRVar:
+		// As ArithXTRVar and QAXTRVar, on decimal64 in FPRs: R1 = R2 op
+		// R3, arg1 op arg2, and R1 = R3 quantized to R2's quantum, arg1
+		// to arg2's.
+		p := s.Prog(s390x.ASRNMT)
+		p.From = obj.Addr{Type: obj.TYPE_MEM, Reg: v.Args[0].Reg()}
+		as := s390x.AQADTR
+		if v.Op == ssaop.OpS390XArithDTRVar {
+			as = [...]obj.As{s390x.AADTRA, s390x.ASDTRA, s390x.AMDTRA, s390x.ADDTRA}[v.AuxInt]
+		}
+		p = s.Prog(as)
+		p.From = constant(0)
+		p.Reg = v.Args[2].Reg()
+		p.AddRestSourceReg(v.Args[1].Reg())
+		p.To = reg(v.Reg())
+		p = s.Prog(s390x.ASRNMT)
+		p.From = constant(0)
+	case ssaop.OpS390XFIDTRVar:
+		// As FIXTRVar, on a decimal64 in an FPR.
+		p := s.Prog(s390x.ASRNMT)
+		p.From = obj.Addr{Type: obj.TYPE_MEM, Reg: v.Args[0].Reg()}
+		p = s.Prog(s390x.AFIDTR)
+		p.From = constant(0)
+		p.Reg = v.Args[1].Reg()
+		p.To = reg(v.Reg())
+		p = s.Prog(s390x.ASRNMT)
+		p.From = constant(0)
+	case ssaop.OpS390XQADTR:
+		// R1 = R3 quantized to the quantum of R2: arg0 (R3) to arg1's
+		// (R2), the rounding method in auxint.
+		p := s.Prog(v.Op.Asm())
+		p.From = constant(v.AuxInt)
+		p.Reg = v.Args[1].Reg()
+		p.AddRestSourceReg(v.Args[0].Reg())
+		p.To = reg(v.Reg())
+	case ssaop.OpS390XFIDTR:
+		p := s.Prog(v.Op.Asm())
+		p.From = constant(v.AuxInt)
+		p.Reg = v.Args[0].Reg()
+		p.To = reg(v.Reg())
+	case ssaop.OpS390XEEDTR, ssaop.OpS390XESDTR:
+		p := s.Prog(v.Op.Asm())
+		p.From = reg(v.Args[0].Reg())
+		p.To = reg(v.Reg())
+	case ssaop.OpS390XIEDTR:
+		// R1 = R3 with the biased exponent in R2: arg1 with arg0.
+		p := s.Prog(v.Op.Asm())
+		p.From = reg(v.Args[0].Reg())
+		p.Reg = v.Args[1].Reg()
+		p.To = reg(v.Reg())
+	case ssaop.OpS390XSLXT, ssaop.OpS390XSRXT:
+		// R1 = R3 with its coefficient shifted by the second-operand
+		// address, auxint digits.
+		p := s.Prog(v.Op.Asm())
+		p.From = constant(v.AuxInt)
+		p.Reg = high(v.Args[0])
+		p.To = reg(high(v))
 	case ssaop.OpS390XAXTRA, ssaop.OpS390XSXTRA, ssaop.OpS390XMXTRA, ssaop.OpS390XDXTRA:
 		// The rounding method in auxint, 0 for ties to even.
 		m := v.AuxInt

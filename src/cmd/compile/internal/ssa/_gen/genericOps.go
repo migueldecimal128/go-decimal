@@ -655,6 +655,16 @@ var genericOps = []opData{
 	{name: "DPDFromInt64VarDRN", argLength: 2, typ: "UInt64"},
 	{name: "DPDFromUint64DRN", argLength: 1, aux: "Int8", typ: "UInt64"},
 	{name: "DPDFromUint64VarDRN", argLength: 2, typ: "UInt64"},
+	// The decimal64 forms of DPDArithDRN128, DPDArithVarDRN128,
+	// DPDQuantizeDRN128, DPDQuantizeVarDRN128, DPDRoundToIntegralDRN128 and
+	// DPDRoundToIntegralVarDRN128, with the same auxints and arguments, on
+	// a target with rounding fields (ir.DecimalDPDRoundingField).
+	{name: "DPDArithDRN64", argLength: 2, aux: "Int8", typ: "UInt64"},
+	{name: "DPDArithVarDRN64", argLength: 3, aux: "Int8", typ: "UInt64"},
+	{name: "DPDQuantizeDRN64", argLength: 2, aux: "Int8", typ: "UInt64"},
+	{name: "DPDQuantizeVarDRN64", argLength: 3, typ: "UInt64"},
+	{name: "DPDRoundToIntegralDRN64", argLength: 1, aux: "Int8", typ: "UInt64"},
+	{name: "DPDRoundToIntegralVarDRN64", argLength: 2, typ: "UInt64"},
 	// Whether arg0 is in one of the data classes auxint selects, as the DCM
 	// of DFP Test Data Class (Power ISA v3.1C, Book I, section 5.6.3): 0x20
 	// zero, 0x10 subnormal, 0x08 normal, 0x04 infinity, 0x02 quiet NaN,
@@ -697,6 +707,17 @@ var genericOps = []opData{
 	// The number of digits of the coefficient of the finite arg0, 0 for a
 	// zero coefficient, as EXTRACT SIGNIFICANCE gives it (s390x only).
 	{name: "DPDCoeffDigitLen128", argLength: 1, typ: "Int64"},
+	// The coefficient of the finite arg0 shifted left (dropping the digits
+	// that leave the 34) or right (dropping the low digits) by auxint
+	// digits, 1 to 33, keeping its sign and exponent, as SHIFT
+	// SIGNIFICAND LEFT and RIGHT give it (s390x only).
+	{name: "DPDShiftCoeffLeft128", argLength: 1, aux: "Int8"},
+	{name: "DPDShiftCoeffRight128", argLength: 1, aux: "Int8"},
+	// The decimal64 forms of DPDExtractExp128, DPDInsertBiasedExp128 and
+	// DPDCoeffDigitLen128 (s390x only).
+	{name: "DPDExtractExp64", argLength: 1, typ: "Int64"},
+	{name: "DPDInsertBiasedExp64", argLength: 2, typ: "UInt64"},
+	{name: "DPDCoeffDigitLen64", argLength: 1, typ: "Int64"},
 
 	{name: "DPDFromInt64", argLength: 1, typ: "UInt64"}, // int64 arg0 to decimal64
 	{name: "DPDToInt64", argLength: 1, typ: "Int64"},    // decimal64 arg0 to int64, toward zero; saturating; NaN gives MinInt64

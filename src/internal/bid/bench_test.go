@@ -691,6 +691,31 @@ func benchRowList() benchRows {
 	rs.add("DPDScaleB", "128", "mixed", "DPDScaleB128", func(b *testing.B) {
 		loop1(b, dpd128, func(x bid.Uint128) bid.Uint128 { r, _ := bid.DPDScaleB128(x, 3); return r })
 	})
+	rs.add("DPDDecompose", "128", "mixed", "DPDDecompose128", func(b *testing.B) {
+		loop1(b, dpd128, func(x bid.Uint128) uint64 { _, hi, lo, _, _ := bid.DPDDecompose128(x); return hi ^ lo })
+	})
+	rs.add("DPDCompose", "128", "mixed", "DPDCompose128", func(b *testing.B) {
+		loop1(b, mixed.x128, func(x bid.Uint128) bid.Uint128 { r, _ := bid.DPDCompose128(false, x.Hi&0xFFFF, x.Lo, -2); return r })
+	})
+	rs.add("DPDScaleBDir", "128", "mixed", "DPDScaleBDir128", func(b *testing.B) {
+		loop1(b, dpd128, func(x bid.Uint128) bid.Uint128 {
+			r, _ := bid.DPDScaleBDir128(x, int(x.Lo%13000)-6500, bid.RoundTowardZero)
+			return r
+		})
+	})
+	dpd64 := make([]uint64, len(mixed.x64))
+	for i, x := range mixed.x64 {
+		dpd64[i] = bid.DPDFromBID64(x)
+	}
+	rs.add("DPDDecompose", "64", "mixed", "DPDDecompose64", func(b *testing.B) {
+		loop1(b, dpd64, func(x uint64) uint64 { _, c, _, _ := bid.DPDDecompose64(x); return c })
+	})
+	rs.add("DPDCompose", "64", "mixed", "DPDCompose64", func(b *testing.B) {
+		loop1(b, mixed.x64, func(x uint64) uint64 { r, _ := bid.DPDCompose64(false, x>>11, -2); return r })
+	})
+	rs.add("DPDScaleBDir", "64", "mixed", "DPDScaleBDir64", func(b *testing.B) {
+		loop1(b, dpd64, func(x uint64) uint64 { r, _ := bid.DPDScaleBDir64(x, int(x%1000)-500, bid.RoundTowardZero); return r })
+	})
 	rs.add("DPDPayload", "128", "mixed", "DPDPayload128", func(b *testing.B) { loop1(b, dpd128, bid.DPDPayload128) })
 	rs.add("DPDSameQuantum", "128", "mixed", "DPDSameQuantum128", func(b *testing.B) { loop2(b, dpd128, dpd128, bid.DPDSameQuantum128) })
 	rs.add("DPDNaNWithPayload", "128", "mixed", "DPDNaNWithPayload128", func(b *testing.B) {

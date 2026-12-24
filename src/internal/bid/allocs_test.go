@@ -524,8 +524,25 @@ func allocCases() map[string]func() {
 				asInt = bid.DPDLogb128(d)
 			}
 		}),
-		"DPDScaleB128":    each(all128, func(x bid.Uint128) { asU128, asBool = bid.DPDScaleB128(bid.DPDFromBID128(x), int(x.Lo%64)-32) }),
-		"DPDReduce128":    each(all128, func(x bid.Uint128) { asU128, asBool = bid.DPDReduce128(bid.DPDFromBID128(x)) }),
+		"DPDScaleB128": each(all128, func(x bid.Uint128) { asU128, asBool = bid.DPDScaleB128(bid.DPDFromBID128(x), int(x.Lo%64)-32) }),
+		"DPDReduce128": each(all128, func(x bid.Uint128) { asU128, asBool = bid.DPDReduce128(bid.DPDFromBID128(x)) }),
+		// dpd_compose.go.
+		"DPDDecompose128": each(all128, func(x bid.Uint128) { asBool, _, asU64, asInt, _ = bid.DPDDecompose128(bid.DPDFromBID128(x)) }),
+		"DPDCompose128": each(all128, func(x bid.Uint128) {
+			asU128, asBool = bid.DPDCompose128(x.Lo&1 != 0, x.Hi&0xFFFF, x.Lo, int(x.Lo%13000)-6500)
+		}),
+		"DPDScaleBDir128": each(all128, func(x bid.Uint128) {
+			for _, m := range allocModes {
+				asU128, asBool = bid.DPDScaleBDir128(bid.DPDFromBID128(x), int(x.Lo%26000)-13000, m)
+			}
+		}),
+		"DPDDecompose64": each(all64, func(x uint64) { asBool, asU64, asInt, _ = bid.DPDDecompose64(bid.DPDFromBID64(x)) }),
+		"DPDCompose64":   each(all64, func(x uint64) { asU64, asBool = bid.DPDCompose64(x&1 != 0, x>>11, int(x%1000)-500) }),
+		"DPDScaleBDir64": each(all64, func(x uint64) {
+			for _, m := range allocModes {
+				asU64, asBool = bid.DPDScaleBDir64(bid.DPDFromBID64(x), int(x%2000)-1000, m)
+			}
+		}),
 		"DPDAbsWord":      each(all128, func(x bid.Uint128) { asU64 = bid.DPDAbsWord(bid.DPDFromBID128(x).Hi) }),
 		"DPDCopysignWord": each(all128, func(x bid.Uint128) { asU64 = bid.DPDCopysignWord(bid.DPDFromBID128(x).Hi, x.Lo) }),
 

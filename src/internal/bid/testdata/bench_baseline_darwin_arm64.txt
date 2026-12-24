@@ -2511,3 +2511,59 @@ BenchmarkKernel/DPDAppendSci/128/mixed-12         	 2158957	        58.37 ns/op	
 BenchmarkKernel/DPDAppendSci/128/mixed-12         	 1939045	        57.37 ns/op	       0 B/op	       0 allocs/op
 BenchmarkKernel/DPDAppendSci/128/mixed-12         	 2155774	        55.86 ns/op	       0 B/op	       0 allocs/op
 BenchmarkKernel/DPDAppendSci/128/mixed-12         	 2149408	        55.80 ns/op	       0 B/op	       0 allocs/op
+#
+# Six rows were added for dpd_compose.go (DPDDecompose, DPDCompose and
+# DPDScaleBDir, each /128/mixed and /64/mixed) with the same flags
+# (-test.bench 'BenchmarkKernel/DPD(Decompose|Compose|ScaleBDir)/(128|64)/'),
+# on 2026-12-23 at 19:32 EST on the same machine, load 2.73 4.24 3.25 at
+# the start and 2.59 4.18 3.23 at the end, on the tree of the commit that
+# adds them; the lines below are that output unedited. On darwin/arm64 the
+# functions run in software; the DFP path they exist for is that of s390x.
+BenchmarkKernel/DPDDecompose/128/mixed-12         	 1678635	        71.79 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDDecompose/128/mixed-12         	 1687243	        70.32 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDDecompose/128/mixed-12         	 1646229	        71.21 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDDecompose/128/mixed-12         	 1715878	        72.32 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDDecompose/128/mixed-12         	 1762911	        70.88 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDDecompose/128/mixed-12         	 1706510	        71.55 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDDecompose/128/mixed-12         	 1737488	        70.80 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDDecompose/128/mixed-12         	 1732467	        70.87 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDCompose/128/mixed-12           	 9659988	        12.97 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDCompose/128/mixed-12           	 9280892	        13.06 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDCompose/128/mixed-12           	 9041278	        12.97 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDCompose/128/mixed-12           	 9199602	        12.60 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDCompose/128/mixed-12           	 9835258	        12.35 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDCompose/128/mixed-12           	10168449	        12.35 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDCompose/128/mixed-12           	 9713125	        12.28 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDCompose/128/mixed-12           	 9955958	        12.39 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDScaleBDir/128/mixed-12         	13895992	         9.033 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDScaleBDir/128/mixed-12         	13071835	         8.526 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDScaleBDir/128/mixed-12         	14813594	         8.489 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDScaleBDir/128/mixed-12         	14942720	         8.488 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDScaleBDir/128/mixed-12         	14836564	         8.439 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDScaleBDir/128/mixed-12         	14472726	         8.303 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDScaleBDir/128/mixed-12         	14187260	         8.361 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDScaleBDir/128/mixed-12         	14983064	         8.485 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDDecompose/64/mixed-12          	16195515	         7.874 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDDecompose/64/mixed-12          	16167967	         7.851 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDDecompose/64/mixed-12          	15255934	         7.833 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDDecompose/64/mixed-12          	15288246	         7.799 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDDecompose/64/mixed-12          	16087407	         7.851 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDDecompose/64/mixed-12          	15245596	         7.913 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDDecompose/64/mixed-12          	15209926	         7.865 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDDecompose/64/mixed-12          	15832263	         7.867 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDCompose/64/mixed-12            	17610909	         6.768 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDCompose/64/mixed-12            	18394562	         6.722 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDCompose/64/mixed-12            	17824099	         6.740 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDCompose/64/mixed-12            	18261596	         6.764 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDCompose/64/mixed-12            	18237081	         6.788 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDCompose/64/mixed-12            	17598750	         6.749 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDCompose/64/mixed-12            	18398439	         6.785 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDCompose/64/mixed-12            	18450300	         6.749 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDScaleBDir/64/mixed-12          	10014638	        12.13 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDScaleBDir/64/mixed-12          	10418814	        12.27 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDScaleBDir/64/mixed-12          	10436445	        12.24 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDScaleBDir/64/mixed-12          	10407405	        12.25 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDScaleBDir/64/mixed-12          	 9871870	        12.19 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDScaleBDir/64/mixed-12          	10093363	        12.30 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDScaleBDir/64/mixed-12          	 9688911	        12.20 ns/op	       0 B/op	       0 allocs/op
+BenchmarkKernel/DPDScaleBDir/64/mixed-12          	10366797	        12.16 ns/op	       0 B/op	       0 allocs/op

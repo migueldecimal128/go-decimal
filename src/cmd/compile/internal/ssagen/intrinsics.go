@@ -296,6 +296,55 @@ func initIntrinsics(cfg *intrinsicBuildConfig) {
 			}, sys.ArchS390X)
 	}
 
+	// decimal64 on s390x: the rounding functions, quantize and the
+	// RoundingDirection methods are the long DFP instructions (FIDTR,
+	// QADTR, ADTRA, SDTRA, MDTRA, DDTRA) with the direction in the
+	// rounding field, or in the FPC's DFP rounding mode when it is not a
+	// constant (see dpdRounding64).
+	addDPD("internal/decimal", "integral64", func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
+		return s.dpdRounding64(n.Type(), args[0], nil, args[1])
+	}, sys.ArchS390X)
+	addDPD("internal/decimal", "quantize64", func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
+		return s.dpdRounding64(n.Type(), args[0], args[1], args[2])
+	}, sys.ArchS390X)
+	for _, op := range []struct {
+		name string
+		mode bid.RoundingDirection
+	}{
+		{"Trunc", bid.RoundTowardZero}, {"Floor", bid.RoundTowardNegative},
+		{"Ceil", bid.RoundTowardPositive}, {"Round", bid.RoundTiesToAway},
+		{"RoundToEven", bid.RoundTiesToEven},
+	} {
+		addDPD("math/decimal", op.name+"[go.shape.decimal64]",
+			func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
+				// (dict, x)
+				return s.dpdRounding64(n.Type(), args[1], nil, s.constInt8(types.Types[types.TUINT8], int8(op.mode)))
+			}, sys.ArchS390X)
+	}
+	addDPD("math/decimal", "RoundingDirection.Quantize[go.shape.decimal64]",
+		func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
+			// (rd, dict, x, y)
+			return s.dpdRounding64(n.Type(), args[2], args[3], args[0])
+		}, sys.ArchS390X)
+	addDPD("math/decimal", "RoundingDirection.ToIntegral[go.shape.decimal64]",
+		func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
+			// (rd, dict, x)
+			return s.dpdRounding64(n.Type(), args[2], nil, args[0])
+		}, sys.ArchS390X)
+	for op, name := range []string{"Add", "Sub", "Mul", "Quo"} {
+		addDPD("math/decimal", "RoundingDirection."+name+"[go.shape.decimal64]",
+			func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
+				// (rd, dict, x, y)
+				return s.dpdArithDir64(n.Type(), op, args[2], args[3], args[0])
+			}, sys.ArchS390X)
+	}
+	addDPD("math/decimal", "RoundingDirection.QuoQuantize[go.shape.decimal64]",
+		func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
+			// (rd, dict, x, y, q)
+			fallback := base.PkgLinksym("internal/decimal", "quoQuantize64", s.f.ABIDefault.Which())
+			return s.dpdQuoQuantize64(n, args[2], args[3], args[4], args[0], fallback)
+		}, sys.ArchS390X)
+
 	// On the DPD targets, the class predicates, sameQuantum and the finite
 	// quantum of internal/bid's DPD functions are DFP instructions (see
 	// dpdTestDataClass).
@@ -353,6 +402,62 @@ func initIntrinsics(cfg *intrinsicBuildConfig) {
 	}, sys.ArchS390X)
 	addDPD("internal/bid", "dpdCoeffDigitLen128", func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
 		return s.newValue1(ssaop.OpDPDCoeffDigitLen128, n.Type(), s.dpdOfUint128(args[0]))
+	}, sys.ArchS390X)
+	// The single instructions of internal/bid's Compose, Decompose and
+	// scaleB in a direction on s390x (dpd_compose.go, DPDRoundingField).
+	addDPD("internal/bid", "dpdCoeffWord128", func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
+		// CLGXTR of x with its sign cleared at the exponent 0 (IEXTR).
+		u64 := types.Types[types.TUINT64]
+		hi := s.newValue1I(ssaop.OpStructSelect, u64, 0, args[0])
+		lo := s.newValue1I(ssaop.OpStructSelect, u64, 1, args[0])
+		hi = s.newValue2(ssaop.OpAnd64, u64, hi, s.constInt64(u64, int64(^uint64(0)>>1)))
+		x := s.newValue2(ssaop.OpDPDInsertBiasedExp128, types.Types[types.TDECIMAL128], s.constInt64(types.Types[types.TINT64], bid.Bias128), s.dpdMake(hi, lo))
+		return s.newValue1(ssaop.OpDPDToUint64From128, u64, x)
+	}, sys.ArchS390X)
+	addDPD("internal/bid", "dpdCoeffHigh15Digits128", func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
+		return s.dpdUint128(n.Type(), s.newValue1I(ssaop.OpDPDShiftCoeffRight128, types.Types[types.TDECIMAL128], 19, s.dpdOfUint128(args[0])))
+	}, sys.ArchS390X)
+	addDPD("internal/bid", "dpdCoeffLow19Digits128", func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
+		d128 := types.Types[types.TDECIMAL128]
+		l := s.newValue1I(ssaop.OpDPDShiftCoeffLeft128, d128, 15, s.dpdOfUint128(args[0]))
+		return s.dpdUint128(n.Type(), s.newValue1I(ssaop.OpDPDShiftCoeffRight128, d128, 15, l))
+	}, sys.ArchS390X)
+	addDPD("internal/bid", "dpdFromUint64Exp128", func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
+		d128 := types.Types[types.TDECIMAL128]
+		c := s.newValue1(ssaop.OpDPDFromUint64To128, d128, args[0])
+		return s.dpdUint128(n.Type(), s.newValue2(ssaop.OpDPDInsertBiasedExp128, d128, args[1], c))
+	}, sys.ArchS390X)
+	addDPD("internal/bid", "dpdFromCoeff128", func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
+		// hi × 2^64 + lo, each step exact.
+		d128 := types.Types[types.TDECIMAL128]
+		two64 := bid.DPDFromUBD128(bid.Uint128{Hi: 1})
+		h := s.newValue1(ssaop.OpDPDFromUint64To128, d128, args[0])
+		h = s.newValue2(ssaop.OpDPDMul128, d128, h, s.dpdConst128(two64.Hi, two64.Lo))
+		l := s.newValue1(ssaop.OpDPDFromUint64To128, d128, args[1])
+		return s.dpdUint128(n.Type(), s.newValue2(ssaop.OpDPDAdd128, d128, h, l))
+	}, sys.ArchS390X)
+	addDPD("internal/bid", "dpdMulDir128", func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
+		return s.dpdUint128(n.Type(), s.dpdArithDirNative(2, s.dpdOfUint128(args[0]), s.dpdOfUint128(args[1]), args[2]))
+	}, sys.ArchS390X)
+	addDPD("internal/bid", "dpdBiasedExp64", func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
+		return s.newValue1(ssaop.OpDPDExtractExp64, n.Type(), args[0])
+	}, sys.ArchS390X)
+	addDPD("internal/bid", "dpdWithBiasedExp64", func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
+		return s.newValue2(ssaop.OpDPDInsertBiasedExp64, n.Type(), args[1], args[0])
+	}, sys.ArchS390X)
+	addDPD("internal/bid", "dpdCoeff64", func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
+		// CLGDTR of x with its sign cleared at the exponent 0 (IEDTR).
+		u64 := types.Types[types.TUINT64]
+		a := s.newValue1(ssaop.OpDPDAbsWord, u64, args[0])
+		x := s.newValue2(ssaop.OpDPDInsertBiasedExp64, u64, s.constInt64(types.Types[types.TINT64], bid.Bias64), a)
+		return s.newValue1(ssaop.OpDPDToUint64, u64, x)
+	}, sys.ArchS390X)
+	addDPD("internal/bid", "dpdFromUint64Exp64", func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
+		u64 := types.Types[types.TUINT64]
+		return s.newValue2(ssaop.OpDPDInsertBiasedExp64, u64, args[1], s.newValue1(ssaop.OpDPDFromUint64, u64, args[0]))
+	}, sys.ArchS390X)
+	addDPD("internal/bid", "dpdMulDir64", func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
+		return s.dpdArithDirNative64(2, args[0], args[1], args[2])
 	}, sys.ArchS390X)
 	addDPD("internal/bid", "DPDAbsWord", func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
 		return s.newValue1(ssaop.OpDPDAbsWord, n.Type(), args[0])

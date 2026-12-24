@@ -6495,6 +6495,11 @@ const (
 	OpS390XSDTRA
 	OpS390XMDTRA
 	OpS390XDDTRA
+	OpS390XQADTR
+	OpS390XFIDTR
+	OpS390XEEDTR
+	OpS390XESDTR
+	OpS390XIEDTR
 	OpS390XCDTR
 	OpS390XCDGTRA
 	OpS390XCGDTR
@@ -6519,12 +6524,17 @@ const (
 	OpS390XEEXTR
 	OpS390XESXTR
 	OpS390XIEXTR
+	OpS390XSLXT
+	OpS390XSRXT
 	OpS390XCUXTR
 	OpS390XArithXTRVar
 	OpS390XFIXTRVar
 	OpS390XLDXTRVar
 	OpS390XCDGTRAVar
 	OpS390XCDLGTRVar
+	OpS390XArithDTRVar
+	OpS390XQADTRVar
+	OpS390XFIDTRVar
 	OpS390XCXUTR
 	OpS390XCXZT
 	OpS390XCZXT
@@ -7355,6 +7365,12 @@ const (
 	OpDPDFromInt64VarDRN
 	OpDPDFromUint64DRN
 	OpDPDFromUint64VarDRN
+	OpDPDArithDRN64
+	OpDPDArithVarDRN64
+	OpDPDQuantizeDRN64
+	OpDPDQuantizeVarDRN64
+	OpDPDRoundToIntegralDRN64
+	OpDPDRoundToIntegralVarDRN64
 	OpDPDTestDataClass128
 	OpDPDSameQuantum128
 	OpDPDTestSign128
@@ -7368,6 +7384,11 @@ const (
 	OpDPDFromZoned128
 	OpDPDToZoned128
 	OpDPDCoeffDigitLen128
+	OpDPDShiftCoeffLeft128
+	OpDPDShiftCoeffRight128
+	OpDPDExtractExp64
+	OpDPDInsertBiasedExp64
+	OpDPDCoeffDigitLen64
 	OpDPDFromInt64
 	OpDPDToInt64
 	OpDPDFromUint64
@@ -107722,6 +107743,7 @@ var OpcodeTable = [...]OpInfo{
 	},
 	{
 		Name:         "ADTRA",
+		AuxType:      AuxTypeInt8,
 		ArgLen:       2,
 		ClobberFlags: true,
 		asm:          s390x.AADTRA,
@@ -107737,6 +107759,7 @@ var OpcodeTable = [...]OpInfo{
 	},
 	{
 		Name:         "SDTRA",
+		AuxType:      AuxTypeInt8,
 		ArgLen:       2,
 		ClobberFlags: true,
 		asm:          s390x.ASDTRA,
@@ -107751,9 +107774,10 @@ var OpcodeTable = [...]OpInfo{
 		},
 	},
 	{
-		Name:   "MDTRA",
-		ArgLen: 2,
-		asm:    s390x.AMDTRA,
+		Name:    "MDTRA",
+		AuxType: AuxTypeInt8,
+		ArgLen:  2,
+		asm:     s390x.AMDTRA,
 		Reg: RegInfo{
 			Inputs: []InputInfo{
 				{0, RegMask{V1: 4294901760, V2: 0}}, // F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15
@@ -107765,12 +107789,82 @@ var OpcodeTable = [...]OpInfo{
 		},
 	},
 	{
-		Name:   "DDTRA",
-		ArgLen: 2,
-		asm:    s390x.ADDTRA,
+		Name:    "DDTRA",
+		AuxType: AuxTypeInt8,
+		ArgLen:  2,
+		asm:     s390x.ADDTRA,
 		Reg: RegInfo{
 			Inputs: []InputInfo{
 				{0, RegMask{V1: 4294901760, V2: 0}}, // F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15
+				{1, RegMask{V1: 4294901760, V2: 0}}, // F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15
+			},
+			Outputs: []OutputInfo{
+				{0, RegMask{V1: 4294901760, V2: 0}}, // F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15
+			},
+		},
+	},
+	{
+		Name:    "QADTR",
+		AuxType: AuxTypeInt8,
+		ArgLen:  2,
+		asm:     s390x.AQADTR,
+		Reg: RegInfo{
+			Inputs: []InputInfo{
+				{0, RegMask{V1: 4294901760, V2: 0}}, // F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15
+				{1, RegMask{V1: 4294901760, V2: 0}}, // F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15
+			},
+			Outputs: []OutputInfo{
+				{0, RegMask{V1: 4294901760, V2: 0}}, // F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15
+			},
+		},
+	},
+	{
+		Name:    "FIDTR",
+		AuxType: AuxTypeInt8,
+		ArgLen:  1,
+		asm:     s390x.AFIDTR,
+		Reg: RegInfo{
+			Inputs: []InputInfo{
+				{0, RegMask{V1: 4294901760, V2: 0}}, // F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15
+			},
+			Outputs: []OutputInfo{
+				{0, RegMask{V1: 4294901760, V2: 0}}, // F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15
+			},
+		},
+	},
+	{
+		Name:   "EEDTR",
+		ArgLen: 1,
+		asm:    s390x.AEEDTR,
+		Reg: RegInfo{
+			Inputs: []InputInfo{
+				{0, RegMask{V1: 4294901760, V2: 0}}, // F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15
+			},
+			Outputs: []OutputInfo{
+				{0, RegMask{V1: 23551, V2: 0}}, // R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R11 R12 R14
+			},
+		},
+	},
+	{
+		Name:   "ESDTR",
+		ArgLen: 1,
+		asm:    s390x.AESDTR,
+		Reg: RegInfo{
+			Inputs: []InputInfo{
+				{0, RegMask{V1: 4294901760, V2: 0}}, // F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15
+			},
+			Outputs: []OutputInfo{
+				{0, RegMask{V1: 23551, V2: 0}}, // R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R11 R12 R14
+			},
+		},
+	},
+	{
+		Name:   "IEDTR",
+		ArgLen: 2,
+		asm:    s390x.AIEDTR,
+		Reg: RegInfo{
+			Inputs: []InputInfo{
+				{0, RegMask{V1: 23551, V2: 0}},      // R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R11 R12 R14
 				{1, RegMask{V1: 4294901760, V2: 0}}, // F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15
 			},
 			Outputs: []OutputInfo{
@@ -108106,6 +108200,34 @@ var OpcodeTable = [...]OpInfo{
 		},
 	},
 	{
+		Name:    "SLXT",
+		AuxType: AuxTypeInt8,
+		ArgLen:  1,
+		asm:     s390x.ASLXT,
+		Reg: RegInfo{
+			Inputs: []InputInfo{
+				{0, RegMask{V1: 2190433320960, V2: 0}}, // P0 P1 P4 P5 P8 P9 P12 P13
+			},
+			Outputs: []OutputInfo{
+				{0, RegMask{V1: 2190433320960, V2: 0}}, // P0 P1 P4 P5 P8 P9 P12 P13
+			},
+		},
+	},
+	{
+		Name:    "SRXT",
+		AuxType: AuxTypeInt8,
+		ArgLen:  1,
+		asm:     s390x.ASRXT,
+		Reg: RegInfo{
+			Inputs: []InputInfo{
+				{0, RegMask{V1: 2190433320960, V2: 0}}, // P0 P1 P4 P5 P8 P9 P12 P13
+			},
+			Outputs: []OutputInfo{
+				{0, RegMask{V1: 2190433320960, V2: 0}}, // P0 P1 P4 P5 P8 P9 P12 P13
+			},
+		},
+	},
+	{
 		Name:   "CUXTR",
 		ArgLen: 1,
 		asm:    s390x.ACUXTR,
@@ -108186,6 +108308,52 @@ var OpcodeTable = [...]OpInfo{
 			Inputs: []InputInfo{
 				{0, RegMask{V1: 23550, V2: 0}}, // R1 R2 R3 R4 R5 R6 R7 R8 R9 R11 R12 R14
 				{1, RegMask{V1: 23551, V2: 0}}, // R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R11 R12 R14
+			},
+			Outputs: []OutputInfo{
+				{0, RegMask{V1: 4294901760, V2: 0}}, // F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15
+			},
+		},
+	},
+	{
+		Name:         "ArithDTRVar",
+		AuxType:      AuxTypeInt8,
+		ArgLen:       3,
+		ClobberFlags: true,
+		unsafePoint:  true,
+		Reg: RegInfo{
+			Inputs: []InputInfo{
+				{0, RegMask{V1: 23550, V2: 0}},      // R1 R2 R3 R4 R5 R6 R7 R8 R9 R11 R12 R14
+				{1, RegMask{V1: 4294901760, V2: 0}}, // F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15
+				{2, RegMask{V1: 4294901760, V2: 0}}, // F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15
+			},
+			Outputs: []OutputInfo{
+				{0, RegMask{V1: 4294901760, V2: 0}}, // F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15
+			},
+		},
+	},
+	{
+		Name:        "QADTRVar",
+		ArgLen:      3,
+		unsafePoint: true,
+		Reg: RegInfo{
+			Inputs: []InputInfo{
+				{0, RegMask{V1: 23550, V2: 0}},      // R1 R2 R3 R4 R5 R6 R7 R8 R9 R11 R12 R14
+				{1, RegMask{V1: 4294901760, V2: 0}}, // F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15
+				{2, RegMask{V1: 4294901760, V2: 0}}, // F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15
+			},
+			Outputs: []OutputInfo{
+				{0, RegMask{V1: 4294901760, V2: 0}}, // F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15
+			},
+		},
+	},
+	{
+		Name:        "FIDTRVar",
+		ArgLen:      2,
+		unsafePoint: true,
+		Reg: RegInfo{
+			Inputs: []InputInfo{
+				{0, RegMask{V1: 23550, V2: 0}},      // R1 R2 R3 R4 R5 R6 R7 R8 R9 R11 R12 R14
+				{1, RegMask{V1: 4294901760, V2: 0}}, // F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15
 			},
 			Outputs: []OutputInfo{
 				{0, RegMask{V1: 4294901760, V2: 0}}, // F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15
@@ -116865,6 +117033,40 @@ var OpcodeTable = [...]OpInfo{
 		Generic: true,
 	},
 	{
+		Name:    "DPDArithDRN64",
+		AuxType: AuxTypeInt8,
+		ArgLen:  2,
+		Generic: true,
+	},
+	{
+		Name:    "DPDArithVarDRN64",
+		AuxType: AuxTypeInt8,
+		ArgLen:  3,
+		Generic: true,
+	},
+	{
+		Name:    "DPDQuantizeDRN64",
+		AuxType: AuxTypeInt8,
+		ArgLen:  2,
+		Generic: true,
+	},
+	{
+		Name:    "DPDQuantizeVarDRN64",
+		ArgLen:  3,
+		Generic: true,
+	},
+	{
+		Name:    "DPDRoundToIntegralDRN64",
+		AuxType: AuxTypeInt8,
+		ArgLen:  1,
+		Generic: true,
+	},
+	{
+		Name:    "DPDRoundToIntegralVarDRN64",
+		ArgLen:  2,
+		Generic: true,
+	},
+	{
 		Name:    "DPDTestDataClass128",
 		AuxType: AuxTypeInt8,
 		ArgLen:  1,
@@ -116928,6 +117130,33 @@ var OpcodeTable = [...]OpInfo{
 	},
 	{
 		Name:    "DPDCoeffDigitLen128",
+		ArgLen:  1,
+		Generic: true,
+	},
+	{
+		Name:    "DPDShiftCoeffLeft128",
+		AuxType: AuxTypeInt8,
+		ArgLen:  1,
+		Generic: true,
+	},
+	{
+		Name:    "DPDShiftCoeffRight128",
+		AuxType: AuxTypeInt8,
+		ArgLen:  1,
+		Generic: true,
+	},
+	{
+		Name:    "DPDExtractExp64",
+		ArgLen:  1,
+		Generic: true,
+	},
+	{
+		Name:    "DPDInsertBiasedExp64",
+		ArgLen:  2,
+		Generic: true,
+	},
+	{
+		Name:    "DPDCoeffDigitLen64",
 		ArgLen:  1,
 		Generic: true,
 	},

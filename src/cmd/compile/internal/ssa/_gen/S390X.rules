@@ -395,6 +395,20 @@
 (DPDFromInt64VarDRN r x) => (LGDR (CDGTRAVar (SRDconst <typ.UInt64> [32] r) x))
 (DPDFromUint64DRN [m] x) && ssa.S390XDRNRounding(m) >= 0 => (LGDR (CDLGTR [ssa.S390XDRNRounding(m)] x))
 (DPDFromUint64VarDRN r x) => (LGDR (CDLGTRVar (SRDconst <typ.UInt64> [32] r) x))
+// The decimal64 forms, in FPRs: arithmetic, quantize and integral
+// rounding in a direction, as for decimal128.
+(DPDArithDRN64 [m] x y) && m>>3 == 0 => (LGDR (ADTRA [ssa.S390XDRNRounding(m&7)] (LDGR <typ.Float64> x) (LDGR <typ.Float64> y)))
+(DPDArithDRN64 [m] x y) && m>>3 == 1 => (LGDR (SDTRA [ssa.S390XDRNRounding(m&7)] (LDGR <typ.Float64> x) (LDGR <typ.Float64> y)))
+(DPDArithDRN64 [m] x y) && m>>3 == 2 => (LGDR (MDTRA [ssa.S390XDRNRounding(m&7)] (LDGR <typ.Float64> x) (LDGR <typ.Float64> y)))
+(DPDArithDRN64 [m] x y) && m>>3 == 3 => (LGDR (DDTRA [ssa.S390XDRNRounding(m&7)] (LDGR <typ.Float64> x) (LDGR <typ.Float64> y)))
+(DPDArithVarDRN64 [k] r x y) => (LGDR (ArithDTRVar [k] (SRDconst <typ.UInt64> [32] r) (LDGR <typ.Float64> x) (LDGR <typ.Float64> y)))
+(DPDQuantizeDRN64 [m] x y) && ssa.S390XDRNRounding(m) >= 0 => (LGDR (QADTR [ssa.S390XDRNRounding(m)] (LDGR <typ.Float64> x) (LDGR <typ.Float64> y)))
+(DPDQuantizeVarDRN64 r x y) => (LGDR (QADTRVar (SRDconst <typ.UInt64> [32] r) (LDGR <typ.Float64> x) (LDGR <typ.Float64> y)))
+(DPDRoundToIntegralDRN64 [m] x) && ssa.S390XDRNRounding(m) >= 0 => (LGDR (FIDTR [ssa.S390XDRNRounding(m)] (LDGR <typ.Float64> x)))
+(DPDRoundToIntegralVarDRN64 r x) => (LGDR (FIDTRVar (SRDconst <typ.UInt64> [32] r) (LDGR <typ.Float64> x)))
+(DPDExtractExp64 x) => (EEDTR (LDGR <typ.Float64> x))
+(DPDCoeffDigitLen64 x) => (ESDTR (LDGR <typ.Float64> x))
+(DPDInsertBiasedExp64 e x) => (LGDR (IEDTR e (LDGR <typ.Float64> x)))
 (DPDTestDataClass128 [m] x) && ssa.S390XDataClassMask(m) >= 0 => (LOCGR {s390x.NotEqual} (MOVDconst [0]) (MOVDconst [1]) (TDCXT [ssa.S390XDataClassMask(m)] x))
 (DPDTestSign128 x) => (LOCGR {s390x.NotEqual} (MOVDconst [0]) (MOVDconst [1]) (TDCXT [ssa.S390XNegativeClasses] x))
 (DPDSameQuantum128 x y) => (LOCGR {s390x.Equal} (MOVDconst [0]) (MOVDconst [1]) (CEXTR x y))
@@ -410,6 +424,8 @@
 (DPDFromZoned128 ptr mem) => (CXZT ptr mem)
 (DPDToZoned128 ptr x mem) => (CZXT ptr x mem)
 (DPDCoeffDigitLen128 x) => (ESXTR x)
+(DPDShiftCoeffLeft128 [n] x) => (SLXT [n] x)
+(DPDShiftCoeffRight128 [n] x) => (SRXT [n] x)
 // The memory form of a decimal128 differs from its native encoding in
 // the high word, XORed with DPDZero128Hi; the sign is in the high word.
 (DPD(Native|Memory)128 x) => (PairXORHi x (FMOVDconst <typ.Float64> [math.Float64frombits(0x2208000000000000)]))

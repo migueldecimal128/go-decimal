@@ -205,6 +205,12 @@ func Ldexp[D Decimal](frac D, exp int) D {
 // packing differs.
 func LdexpDir[D Decimal](frac D, exp int, rd RoundingDirection) D {
 	if is64(frac) {
+		if bid.NativeDPD && bid.DPDRoundingField {
+			// DFP instructions; see bid.DPDScaleBDir64.
+			if r, ok := bid.DPDScaleBDir64(dpdWord64(decimal64(frac)), exp, rd.direction()); ok {
+				return D(fromDPD64(r))
+			}
+		}
 		b := BID64bits(decimal64(frac))
 		if bid.IsNaN64(b) {
 			return D(scaleB64(decimal64(frac), exp))
@@ -219,18 +225,51 @@ func LdexpDir[D Decimal](frac D, exp int, rd RoundingDirection) D {
 			return D(fromDPD(r))
 		}
 	}
-	if isNaN128(x) {
-		return D(nanResult128(x, x))
-	}
-	return D(format128.scaleBDec(unpackDec128(x), int64(exp)).decimal128Dir(rd.direction()))
+	return D(ldexpDirSlow128(x, exp, rd))
 }
 
-func scaleB64(x decimal64, n int) decimal64 { return count64(x, n, false, (*format).scaleBDec) }
+// ldexpDirSlow128 is LdexpDir's decimal128 beyond the exact path: on a DPD
+// target with rounding fields one multiply in the direction
+// (bid.DPDScaleBDir128), and otherwise the kernel, as scaleBSlow128.
+func ldexpDirSlow128(x decimal128, exp int, rd RoundingDirection) decimal128 {
+	if bid.NativeDPD && bid.DPDRoundingField {
+		if r, ok := bid.DPDScaleBDir128(dpdWords(x), exp, rd.direction()); ok {
+			return fromDPD(r)
+		}
+	}
+	if isNaN128(x) {
+		return nanResult128(x, x)
+	}
+	return format128.scaleBDec(unpackDec128(x), int64(exp)).decimal128Dir(rd.direction())
+}
+
+func scaleB64(x decimal64, n int) decimal64 {
+	if bid.NativeDPD && bid.DPDRoundingField {
+		// DFP instructions, as RoundTiesToEven.Ldexp; see bid.DPDScaleBDir64.
+		if r, ok := bid.DPDScaleBDir64(dpdWord64(x), n, bid.RoundTiesToEven); ok {
+			return fromDPD64(r)
+		}
+	}
+	return count64(x, n, false, (*format).scaleBDec)
+}
 func scaleB128(x decimal128, n int) decimal128 {
 	if bid.NativeDPD {
 		// DFP Extract and Insert Biased Exponent, when the exact result's
 		// exponent is in range.
 		if r, ok := bid.DPDScaleB128(dpdWords(x), n); ok {
+			return fromDPD(r)
+		}
+	}
+	return scaleBSlow128(x, n)
+}
+
+// scaleBSlow128 is scaleB128 beyond the exact path: on a DPD target with
+// rounding fields one multiply in TiesToEven, as RoundTiesToEven.Ldexp
+// (bid.DPDScaleBDir128), and otherwise the kernel. It is a function of
+// its own so that scaleB128's exact path stays as short as it was.
+func scaleBSlow128(x decimal128, n int) decimal128 {
+	if bid.NativeDPD && bid.DPDRoundingField {
+		if r, ok := bid.DPDScaleBDir128(dpdWords(x), n, bid.RoundTiesToEven); ok {
 			return fromDPD(r)
 		}
 	}
@@ -321,6 +360,11 @@ func dpdWords(x decimal128) bid.Uint128 {
 }
 
 func fromDPD(x bid.Uint128) decimal128 { return FromBits128(x.Hi^bid.NativeZero128Hi, x.Lo) }
+
+// dpdWord64 and fromDPD64 are dpdWords and fromDPD for decimal64.
+func dpdWord64(x decimal64) uint64 { return Bits64(x) ^ bid.NativeZero64 }
+
+func fromDPD64(x uint64) decimal64 { return FromBits64(x ^ bid.NativeZero64) }
 
 func isNaN128(x decimal128) bool {
 	if bid.NativeDPD {

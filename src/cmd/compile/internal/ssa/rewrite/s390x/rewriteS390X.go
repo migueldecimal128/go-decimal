@@ -229,10 +229,16 @@ func RewriteValue(v *ssa.Value) bool {
 		return rewriteValue_OpDPDAdd64(v)
 	case ssaop.OpDPDArithDRN128:
 		return rewriteValue_OpDPDArithDRN128(v)
+	case ssaop.OpDPDArithDRN64:
+		return rewriteValue_OpDPDArithDRN64(v)
 	case ssaop.OpDPDArithVarDRN128:
 		return rewriteValue_OpDPDArithVarDRN128(v)
+	case ssaop.OpDPDArithVarDRN64:
+		return rewriteValue_OpDPDArithVarDRN64(v)
 	case ssaop.OpDPDCoeffDigitLen128:
 		return rewriteValue_OpDPDCoeffDigitLen128(v)
+	case ssaop.OpDPDCoeffDigitLen64:
+		return rewriteValue_OpDPDCoeffDigitLen64(v)
 	case ssaop.OpDPDCopysignWord:
 		return rewriteValue_OpDPDCopysignWord(v)
 	case ssaop.OpDPDDecodeBCD128:
@@ -251,6 +257,8 @@ func RewriteValue(v *ssa.Value) bool {
 		return rewriteValue_OpDPDExpLess128(v)
 	case ssaop.OpDPDExtractExp128:
 		return rewriteValue_OpDPDExtractExp128(v)
+	case ssaop.OpDPDExtractExp64:
+		return rewriteValue_OpDPDExtractExp64(v)
 	case ssaop.OpDPDFromInt64:
 		return rewriteValue_OpDPDFromInt64(v)
 	case ssaop.OpDPDFromInt64DRN:
@@ -271,6 +279,8 @@ func RewriteValue(v *ssa.Value) bool {
 		return rewriteValue_OpDPDFromZoned128(v)
 	case ssaop.OpDPDInsertBiasedExp128:
 		return rewriteValue_OpDPDInsertBiasedExp128(v)
+	case ssaop.OpDPDInsertBiasedExp64:
+		return rewriteValue_OpDPDInsertBiasedExp64(v)
 	case ssaop.OpDPDInsertExp128:
 		return rewriteValue_OpDPDInsertExp128(v)
 	case ssaop.OpDPDLeq128:
@@ -303,16 +313,28 @@ func RewriteValue(v *ssa.Value) bool {
 		return rewriteValue_OpDPDQuantize128(v)
 	case ssaop.OpDPDQuantizeDRN128:
 		return rewriteValue_OpDPDQuantizeDRN128(v)
+	case ssaop.OpDPDQuantizeDRN64:
+		return rewriteValue_OpDPDQuantizeDRN64(v)
 	case ssaop.OpDPDQuantizeVarDRN128:
 		return rewriteValue_OpDPDQuantizeVarDRN128(v)
+	case ssaop.OpDPDQuantizeVarDRN64:
+		return rewriteValue_OpDPDQuantizeVarDRN64(v)
 	case ssaop.OpDPDRoundToIntegral128:
 		return rewriteValue_OpDPDRoundToIntegral128(v)
 	case ssaop.OpDPDRoundToIntegralDRN128:
 		return rewriteValue_OpDPDRoundToIntegralDRN128(v)
+	case ssaop.OpDPDRoundToIntegralDRN64:
+		return rewriteValue_OpDPDRoundToIntegralDRN64(v)
 	case ssaop.OpDPDRoundToIntegralVarDRN128:
 		return rewriteValue_OpDPDRoundToIntegralVarDRN128(v)
+	case ssaop.OpDPDRoundToIntegralVarDRN64:
+		return rewriteValue_OpDPDRoundToIntegralVarDRN64(v)
 	case ssaop.OpDPDSameQuantum128:
 		return rewriteValue_OpDPDSameQuantum128(v)
+	case ssaop.OpDPDShiftCoeffLeft128:
+		return rewriteValue_OpDPDShiftCoeffLeft128(v)
+	case ssaop.OpDPDShiftCoeffRight128:
+		return rewriteValue_OpDPDShiftCoeffRight128(v)
 	case ssaop.OpDPDSub128:
 		return rewriteValue_OpDPDSub128(v)
 	case ssaop.OpDPDSub64:
@@ -1851,6 +1873,97 @@ func rewriteValue_OpDPDArithDRN128(v *ssa.Value) bool {
 	}
 	return false
 }
+func rewriteValue_OpDPDArithDRN64(v *ssa.Value) bool {
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	b := v.Block
+	typ := &b.Func.Config.Types
+	// match: (DPDArithDRN64 [m] x y)
+	// cond: m>>3 == 0
+	// result: (LGDR (ADTRA [ssa.S390XDRNRounding(m&7)] (LDGR <typ.Float64> x) (LDGR <typ.Float64> y)))
+	for {
+		m := ssa.AuxIntToInt8(v.AuxInt)
+		x := v_0
+		y := v_1
+		if !(m>>3 == 0) {
+			break
+		}
+		v.Reset(ssaop.OpS390XLGDR)
+		v0 := b.NewValue0(v.Pos, ssaop.OpS390XADTRA, typ.Float64)
+		v0.AuxInt = ssa.Int8ToAuxInt(ssa.S390XDRNRounding(m & 7))
+		v1 := b.NewValue0(v.Pos, ssaop.OpS390XLDGR, typ.Float64)
+		v1.AddArg(x)
+		v2 := b.NewValue0(v.Pos, ssaop.OpS390XLDGR, typ.Float64)
+		v2.AddArg(y)
+		v0.AddArg2(v1, v2)
+		v.AddArg(v0)
+		return true
+	}
+	// match: (DPDArithDRN64 [m] x y)
+	// cond: m>>3 == 1
+	// result: (LGDR (SDTRA [ssa.S390XDRNRounding(m&7)] (LDGR <typ.Float64> x) (LDGR <typ.Float64> y)))
+	for {
+		m := ssa.AuxIntToInt8(v.AuxInt)
+		x := v_0
+		y := v_1
+		if !(m>>3 == 1) {
+			break
+		}
+		v.Reset(ssaop.OpS390XLGDR)
+		v0 := b.NewValue0(v.Pos, ssaop.OpS390XSDTRA, typ.Float64)
+		v0.AuxInt = ssa.Int8ToAuxInt(ssa.S390XDRNRounding(m & 7))
+		v1 := b.NewValue0(v.Pos, ssaop.OpS390XLDGR, typ.Float64)
+		v1.AddArg(x)
+		v2 := b.NewValue0(v.Pos, ssaop.OpS390XLDGR, typ.Float64)
+		v2.AddArg(y)
+		v0.AddArg2(v1, v2)
+		v.AddArg(v0)
+		return true
+	}
+	// match: (DPDArithDRN64 [m] x y)
+	// cond: m>>3 == 2
+	// result: (LGDR (MDTRA [ssa.S390XDRNRounding(m&7)] (LDGR <typ.Float64> x) (LDGR <typ.Float64> y)))
+	for {
+		m := ssa.AuxIntToInt8(v.AuxInt)
+		x := v_0
+		y := v_1
+		if !(m>>3 == 2) {
+			break
+		}
+		v.Reset(ssaop.OpS390XLGDR)
+		v0 := b.NewValue0(v.Pos, ssaop.OpS390XMDTRA, typ.Float64)
+		v0.AuxInt = ssa.Int8ToAuxInt(ssa.S390XDRNRounding(m & 7))
+		v1 := b.NewValue0(v.Pos, ssaop.OpS390XLDGR, typ.Float64)
+		v1.AddArg(x)
+		v2 := b.NewValue0(v.Pos, ssaop.OpS390XLDGR, typ.Float64)
+		v2.AddArg(y)
+		v0.AddArg2(v1, v2)
+		v.AddArg(v0)
+		return true
+	}
+	// match: (DPDArithDRN64 [m] x y)
+	// cond: m>>3 == 3
+	// result: (LGDR (DDTRA [ssa.S390XDRNRounding(m&7)] (LDGR <typ.Float64> x) (LDGR <typ.Float64> y)))
+	for {
+		m := ssa.AuxIntToInt8(v.AuxInt)
+		x := v_0
+		y := v_1
+		if !(m>>3 == 3) {
+			break
+		}
+		v.Reset(ssaop.OpS390XLGDR)
+		v0 := b.NewValue0(v.Pos, ssaop.OpS390XDDTRA, typ.Float64)
+		v0.AuxInt = ssa.Int8ToAuxInt(ssa.S390XDRNRounding(m & 7))
+		v1 := b.NewValue0(v.Pos, ssaop.OpS390XLDGR, typ.Float64)
+		v1.AddArg(x)
+		v2 := b.NewValue0(v.Pos, ssaop.OpS390XLDGR, typ.Float64)
+		v2.AddArg(y)
+		v0.AddArg2(v1, v2)
+		v.AddArg(v0)
+		return true
+	}
+	return false
+}
 func rewriteValue_OpDPDArithVarDRN128(v *ssa.Value) bool {
 	v_2 := v.Args[2]
 	v_1 := v.Args[1]
@@ -1873,6 +1986,34 @@ func rewriteValue_OpDPDArithVarDRN128(v *ssa.Value) bool {
 		return true
 	}
 }
+func rewriteValue_OpDPDArithVarDRN64(v *ssa.Value) bool {
+	v_2 := v.Args[2]
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	b := v.Block
+	typ := &b.Func.Config.Types
+	// match: (DPDArithVarDRN64 [k] r x y)
+	// result: (LGDR (ArithDTRVar [k] (SRDconst <typ.UInt64> [32] r) (LDGR <typ.Float64> x) (LDGR <typ.Float64> y)))
+	for {
+		k := ssa.AuxIntToInt8(v.AuxInt)
+		r := v_0
+		x := v_1
+		y := v_2
+		v.Reset(ssaop.OpS390XLGDR)
+		v0 := b.NewValue0(v.Pos, ssaop.OpS390XArithDTRVar, typ.Float64)
+		v0.AuxInt = ssa.Int8ToAuxInt(k)
+		v1 := b.NewValue0(v.Pos, ssaop.OpS390XSRDconst, typ.UInt64)
+		v1.AuxInt = ssa.Uint8ToAuxInt(32)
+		v1.AddArg(r)
+		v2 := b.NewValue0(v.Pos, ssaop.OpS390XLDGR, typ.Float64)
+		v2.AddArg(x)
+		v3 := b.NewValue0(v.Pos, ssaop.OpS390XLDGR, typ.Float64)
+		v3.AddArg(y)
+		v0.AddArg3(v1, v2, v3)
+		v.AddArg(v0)
+		return true
+	}
+}
 func rewriteValue_OpDPDCoeffDigitLen128(v *ssa.Value) bool {
 	v_0 := v.Args[0]
 	// match: (DPDCoeffDigitLen128 x)
@@ -1881,6 +2022,21 @@ func rewriteValue_OpDPDCoeffDigitLen128(v *ssa.Value) bool {
 		x := v_0
 		v.Reset(ssaop.OpS390XESXTR)
 		v.AddArg(x)
+		return true
+	}
+}
+func rewriteValue_OpDPDCoeffDigitLen64(v *ssa.Value) bool {
+	v_0 := v.Args[0]
+	b := v.Block
+	typ := &b.Func.Config.Types
+	// match: (DPDCoeffDigitLen64 x)
+	// result: (ESDTR (LDGR <typ.Float64> x))
+	for {
+		x := v_0
+		v.Reset(ssaop.OpS390XESDTR)
+		v0 := b.NewValue0(v.Pos, ssaop.OpS390XLDGR, typ.Float64)
+		v0.AddArg(x)
+		v.AddArg(v0)
 		return true
 	}
 }
@@ -2044,6 +2200,21 @@ func rewriteValue_OpDPDExtractExp128(v *ssa.Value) bool {
 		return true
 	}
 }
+func rewriteValue_OpDPDExtractExp64(v *ssa.Value) bool {
+	v_0 := v.Args[0]
+	b := v.Block
+	typ := &b.Func.Config.Types
+	// match: (DPDExtractExp64 x)
+	// result: (EEDTR (LDGR <typ.Float64> x))
+	for {
+		x := v_0
+		v.Reset(ssaop.OpS390XEEDTR)
+		v0 := b.NewValue0(v.Pos, ssaop.OpS390XLDGR, typ.Float64)
+		v0.AddArg(x)
+		v.AddArg(v0)
+		return true
+	}
+}
 func rewriteValue_OpDPDFromInt64(v *ssa.Value) bool {
 	v_0 := v.Args[0]
 	b := v.Block
@@ -2203,6 +2374,25 @@ func rewriteValue_OpDPDInsertBiasedExp128(v *ssa.Value) bool {
 		x := v_1
 		v.Reset(ssaop.OpS390XIEXTR)
 		v.AddArg2(e, x)
+		return true
+	}
+}
+func rewriteValue_OpDPDInsertBiasedExp64(v *ssa.Value) bool {
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	b := v.Block
+	typ := &b.Func.Config.Types
+	// match: (DPDInsertBiasedExp64 e x)
+	// result: (LGDR (IEDTR e (LDGR <typ.Float64> x)))
+	for {
+		e := v_0
+		x := v_1
+		v.Reset(ssaop.OpS390XLGDR)
+		v0 := b.NewValue0(v.Pos, ssaop.OpS390XIEDTR, typ.Float64)
+		v1 := b.NewValue0(v.Pos, ssaop.OpS390XLDGR, typ.Float64)
+		v1.AddArg(x)
+		v0.AddArg2(e, v1)
+		v.AddArg(v0)
 		return true
 	}
 }
@@ -2526,6 +2716,34 @@ func rewriteValue_OpDPDQuantizeDRN128(v *ssa.Value) bool {
 	}
 	return false
 }
+func rewriteValue_OpDPDQuantizeDRN64(v *ssa.Value) bool {
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	b := v.Block
+	typ := &b.Func.Config.Types
+	// match: (DPDQuantizeDRN64 [m] x y)
+	// cond: ssa.S390XDRNRounding(m) >= 0
+	// result: (LGDR (QADTR [ssa.S390XDRNRounding(m)] (LDGR <typ.Float64> x) (LDGR <typ.Float64> y)))
+	for {
+		m := ssa.AuxIntToInt8(v.AuxInt)
+		x := v_0
+		y := v_1
+		if !(ssa.S390XDRNRounding(m) >= 0) {
+			break
+		}
+		v.Reset(ssaop.OpS390XLGDR)
+		v0 := b.NewValue0(v.Pos, ssaop.OpS390XQADTR, typ.Float64)
+		v0.AuxInt = ssa.Int8ToAuxInt(ssa.S390XDRNRounding(m))
+		v1 := b.NewValue0(v.Pos, ssaop.OpS390XLDGR, typ.Float64)
+		v1.AddArg(x)
+		v2 := b.NewValue0(v.Pos, ssaop.OpS390XLDGR, typ.Float64)
+		v2.AddArg(y)
+		v0.AddArg2(v1, v2)
+		v.AddArg(v0)
+		return true
+	}
+	return false
+}
 func rewriteValue_OpDPDQuantizeVarDRN128(v *ssa.Value) bool {
 	v_2 := v.Args[2]
 	v_1 := v.Args[1]
@@ -2543,6 +2761,32 @@ func rewriteValue_OpDPDQuantizeVarDRN128(v *ssa.Value) bool {
 		v0.AuxInt = ssa.Uint8ToAuxInt(32)
 		v0.AddArg(r)
 		v.AddArg3(v0, x, y)
+		return true
+	}
+}
+func rewriteValue_OpDPDQuantizeVarDRN64(v *ssa.Value) bool {
+	v_2 := v.Args[2]
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	b := v.Block
+	typ := &b.Func.Config.Types
+	// match: (DPDQuantizeVarDRN64 r x y)
+	// result: (LGDR (QADTRVar (SRDconst <typ.UInt64> [32] r) (LDGR <typ.Float64> x) (LDGR <typ.Float64> y)))
+	for {
+		r := v_0
+		x := v_1
+		y := v_2
+		v.Reset(ssaop.OpS390XLGDR)
+		v0 := b.NewValue0(v.Pos, ssaop.OpS390XQADTRVar, typ.Float64)
+		v1 := b.NewValue0(v.Pos, ssaop.OpS390XSRDconst, typ.UInt64)
+		v1.AuxInt = ssa.Uint8ToAuxInt(32)
+		v1.AddArg(r)
+		v2 := b.NewValue0(v.Pos, ssaop.OpS390XLDGR, typ.Float64)
+		v2.AddArg(x)
+		v3 := b.NewValue0(v.Pos, ssaop.OpS390XLDGR, typ.Float64)
+		v3.AddArg(y)
+		v0.AddArg3(v1, v2, v3)
+		v.AddArg(v0)
 		return true
 	}
 }
@@ -2582,6 +2826,30 @@ func rewriteValue_OpDPDRoundToIntegralDRN128(v *ssa.Value) bool {
 	}
 	return false
 }
+func rewriteValue_OpDPDRoundToIntegralDRN64(v *ssa.Value) bool {
+	v_0 := v.Args[0]
+	b := v.Block
+	typ := &b.Func.Config.Types
+	// match: (DPDRoundToIntegralDRN64 [m] x)
+	// cond: ssa.S390XDRNRounding(m) >= 0
+	// result: (LGDR (FIDTR [ssa.S390XDRNRounding(m)] (LDGR <typ.Float64> x)))
+	for {
+		m := ssa.AuxIntToInt8(v.AuxInt)
+		x := v_0
+		if !(ssa.S390XDRNRounding(m) >= 0) {
+			break
+		}
+		v.Reset(ssaop.OpS390XLGDR)
+		v0 := b.NewValue0(v.Pos, ssaop.OpS390XFIDTR, typ.Float64)
+		v0.AuxInt = ssa.Int8ToAuxInt(ssa.S390XDRNRounding(m))
+		v1 := b.NewValue0(v.Pos, ssaop.OpS390XLDGR, typ.Float64)
+		v1.AddArg(x)
+		v0.AddArg(v1)
+		v.AddArg(v0)
+		return true
+	}
+	return false
+}
 func rewriteValue_OpDPDRoundToIntegralVarDRN128(v *ssa.Value) bool {
 	v_1 := v.Args[1]
 	v_0 := v.Args[0]
@@ -2597,6 +2865,28 @@ func rewriteValue_OpDPDRoundToIntegralVarDRN128(v *ssa.Value) bool {
 		v0.AuxInt = ssa.Uint8ToAuxInt(32)
 		v0.AddArg(r)
 		v.AddArg2(v0, x)
+		return true
+	}
+}
+func rewriteValue_OpDPDRoundToIntegralVarDRN64(v *ssa.Value) bool {
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	b := v.Block
+	typ := &b.Func.Config.Types
+	// match: (DPDRoundToIntegralVarDRN64 r x)
+	// result: (LGDR (FIDTRVar (SRDconst <typ.UInt64> [32] r) (LDGR <typ.Float64> x)))
+	for {
+		r := v_0
+		x := v_1
+		v.Reset(ssaop.OpS390XLGDR)
+		v0 := b.NewValue0(v.Pos, ssaop.OpS390XFIDTRVar, typ.Float64)
+		v1 := b.NewValue0(v.Pos, ssaop.OpS390XSRDconst, typ.UInt64)
+		v1.AuxInt = ssa.Uint8ToAuxInt(32)
+		v1.AddArg(r)
+		v2 := b.NewValue0(v.Pos, ssaop.OpS390XLDGR, typ.Float64)
+		v2.AddArg(x)
+		v0.AddArg2(v1, v2)
+		v.AddArg(v0)
 		return true
 	}
 }
@@ -2619,6 +2909,32 @@ func rewriteValue_OpDPDSameQuantum128(v *ssa.Value) bool {
 		v2 := b.NewValue0(v.Pos, ssaop.OpS390XCEXTR, types.TypeFlags)
 		v2.AddArg2(x, y)
 		v.AddArg3(v0, v1, v2)
+		return true
+	}
+}
+func rewriteValue_OpDPDShiftCoeffLeft128(v *ssa.Value) bool {
+	v_0 := v.Args[0]
+	// match: (DPDShiftCoeffLeft128 [n] x)
+	// result: (SLXT [n] x)
+	for {
+		n := ssa.AuxIntToInt8(v.AuxInt)
+		x := v_0
+		v.Reset(ssaop.OpS390XSLXT)
+		v.AuxInt = ssa.Int8ToAuxInt(n)
+		v.AddArg(x)
+		return true
+	}
+}
+func rewriteValue_OpDPDShiftCoeffRight128(v *ssa.Value) bool {
+	v_0 := v.Args[0]
+	// match: (DPDShiftCoeffRight128 [n] x)
+	// result: (SRXT [n] x)
+	for {
+		n := ssa.AuxIntToInt8(v.AuxInt)
+		x := v_0
+		v.Reset(ssaop.OpS390XSRXT)
+		v.AuxInt = ssa.Int8ToAuxInt(n)
+		v.AddArg(x)
 		return true
 	}
 }
