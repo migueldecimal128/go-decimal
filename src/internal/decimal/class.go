@@ -16,10 +16,12 @@ import "internal/bid"
 // IsFinite reports whether x is neither an infinity nor a NaN.
 func IsFinite[D Decimal](x D) bool {
 	if is64(x) {
-		return bid.IsFinite64(BID64bits(decimal64(x)))
+		return isFinite64(decimal64(x))
 	}
 	return isFinite128(decimal128(x))
 }
+
+func isFinite64(x decimal64) bool { return bid.IsFinite64(BID64bits(x)) }
 
 func isFinite128(x decimal128) bool {
 	if bid.NativeDPD {
@@ -31,10 +33,12 @@ func isFinite128(x decimal128) bool {
 // IsZero reports whether x is a zero of either sign.
 func IsZero[D Decimal](x D) bool {
 	if is64(x) {
-		return bid.IsZero64(BID64bits(decimal64(x)))
+		return isZero64(decimal64(x))
 	}
 	return isZero128(decimal128(x))
 }
+
+func isZero64(x decimal64) bool { return bid.IsZero64(BID64bits(x)) }
 
 func isZero128(x decimal128) bool {
 	if bid.NativeDPD {
@@ -47,10 +51,12 @@ func isZero128(x decimal128) bool {
 // than the smallest normal value of its type.
 func IsSubnormal[D Decimal](x D) bool {
 	if is64(x) {
-		return bid.IsSubnormal64(BID64bits(decimal64(x)))
+		return isSubnormal64(decimal64(x))
 	}
 	return isSubnormal128(decimal128(x))
 }
+
+func isSubnormal64(x decimal64) bool { return bid.IsSubnormal64(BID64bits(x)) }
 
 func isSubnormal128(x decimal128) bool {
 	if bid.NativeDPD {
@@ -64,8 +70,10 @@ func IsNormal[D Decimal](x D) bool {
 	if !is64(x) {
 		return isNormal128(decimal128(x))
 	}
-	return IsFinite(x) && !IsZero(x) && !IsSubnormal(x)
+	return isNormal64(decimal64(x))
 }
+
+func isNormal64(x decimal64) bool { return IsFinite(x) && !IsZero(x) && !IsSubnormal(x) }
 
 func isNormal128(x decimal128) bool {
 	if bid.NativeDPD {
@@ -77,15 +85,17 @@ func isNormal128(x decimal128) bool {
 // IsSignaling reports whether x is a signaling NaN.
 func IsSignaling[D Decimal](x D) bool {
 	if is64(x) {
-		return bid.IsSignaling64(BID64bits(decimal64(x)))
+		return isSignaling64(decimal64(x))
 	}
 	return isSignaling128(decimal128(x))
 }
 
+func isSignaling64(x decimal64) bool { return bid.IsSignaling64(BID64bits(x)) }
+
 // IsCanonical reports whether x is stored in its canonical encoding.
 func IsCanonical[D Decimal](x D) bool {
 	if is64(x) {
-		return bid.IsCanonical64(BID64bits(decimal64(x)))
+		return isCanonical64(decimal64(x))
 	}
 	// Every stored decimal128 is canonical: BID128frombits and
 	// DPD128frombits store the canonical encoding of the value a
@@ -94,11 +104,17 @@ func IsCanonical[D Decimal](x D) bool {
 	return true
 }
 
+func isCanonical64(x decimal64) bool { return bid.IsCanonical64(BID64bits(x)) }
+
 // Class returns the class of x, one of internal/bid's Class constants.
 func Class[D Decimal](x D) int {
 	if !is64(x) {
 		return class128(decimal128(x))
 	}
+	return class64(decimal64(x))
+}
+
+func class64(x decimal64) int {
 	neg := Signbit(x)
 	switch {
 	case bid.IsSignaling64(BID64bits(decimal64(x))):

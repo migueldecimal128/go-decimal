@@ -41,6 +41,11 @@ type linker struct {
 	pkgs   map[string]index
 	decls  map[*types.Sym]index
 	bodies map[*types.Sym]index
+
+	// inBody counts the function bodies being copied, outermost
+	// first: a function referenced while it is non-zero is called, or
+	// otherwise used, by a body that importers may inline.
+	inBody int
 }
 
 // relocAll ensures that all elements specified by pr and relocs are
@@ -74,6 +79,13 @@ func (l *linker) relocIdx(pr *pkgReader, k pkgbits.SectionKind, idx index) index
 		newidx = l.relocPkg(pr, idx)
 	case pkgbits.SectionObj:
 		newidx = l.relocObj(pr, idx)
+
+	case pkgbits.SectionBody:
+		l.inBody++
+		w := l.pw.NewEncoderRaw(k)
+		l.relocCommon(pr, w, k, idx)
+		newidx = w.Idx
+		l.inBody--
 
 	default:
 		// Generic relocations.
@@ -136,6 +148,10 @@ func (l *linker) relocPkg(pr *pkgReader, idx index) index {
 func (l *linker) relocObj(pr *pkgReader, idx index) index {
 	path, name, tag := pr.PeekObj(idx)
 	sym := types.NewPkg(path, "").Lookup(name)
+
+	if l.inBody > 0 && tag == pkgbits.ObjFunc && sym.Pkg != types.LocalPkg {
+		defer l.exportImportedBody(sym)
+	}
 
 	if newidx, ok := l.decls[sym]; ok {
 		return newidx
@@ -246,6 +262,26 @@ func (l *linker) exportBody(obj *ir.Name, local bool) {
 
 	pri, ok := bodyReaderFor(fn)
 	assert(ok)
+	l.bodies[sym] = l.relocIdx(pri.pr, pkgbits.SectionBody, pri.idx)
+}
+
+// exportImportedBody exports the body of the imported function sym, if
+// its own package exported one, because a body being exported refers to
+// it. A body is otherwise re-exported only if this package inlined it
+// (exportBody), and so the functions that an inlined body calls stayed
+// out of reach two packages away: a generic function's body, inlined in
+// an importer's importer, called them, but could not inline them, as
+// math/decimal's predicates did with internal/decimal's. Each body
+// exported this way also exports those its body refers to, in turn.
+func (l *linker) exportImportedBody(sym *types.Sym) {
+	if _, ok := l.bodies[sym]; ok {
+		return
+	}
+	pri, ok := importBodyReader[sym]
+	if !ok {
+		return // not inlinable in its package
+	}
+	l.bodies[sym] = 0 // a cycle of calls stops here
 	l.bodies[sym] = l.relocIdx(pri.pr, pkgbits.SectionBody, pri.idx)
 }
 
