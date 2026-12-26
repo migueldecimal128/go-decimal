@@ -159,7 +159,7 @@ The DFP lowering targets z13 and uses every DFP facility it needs without a fall
 
 A decimal128 argument takes the first pair, in the order P0, P1, P4, P5, P8, P9, P12, P13, whose two FPRs are both free (abi.ABIConfig.SetDecimalFPRHoles, allocateFloatHoles). Any other FPR part, a float or a decimal64, takes the lowest free FPR whose pair partner (Fn^2) is taken, else the lowest free FPR, so it does not break up a whole pair. With GOEXPERIMENT=decimal, float-only parameters therefore go to F0, F2, F1, F3, F4, F6, F5, F7 and so on, also in functions without decimals (DecimalFPRPartnerFirst). Without the experiment, a single-register part takes the lowest free FPR as upstream does, and only decimal128s inside the standard library keep their pairs.
 
-> ⚠️ **ABI change on s390x.** With GOEXPERIMENT=decimal, linux/s390x ABIInternal changes for every Go function with floating-point parameters or results, not only those with decimals: floats go to F0, F2, F1, F3, F4, F6, … instead of F0, F1, F2, F3, …. Hand-written assembly is ABI0 and reached through wrappers, so it is unaffected; reflect follows the same rule as the compiler. Without the experiment, or with GOEXPERIMENT=decimal,decimalsoft, FPRs are assigned in order as upstream does.
+> ⚠️ **ABI change on s390x.** With GOEXPERIMENT=decimal, linux/s390x ABIInternal changes for every Go function with floating-point parameters or results, not only those with decimals: floats go to F0, F2, F1, F3, F4, F6, … instead of F0, F1, F2, F3, …. Ordinary user-written assembly is ABI0 and reached through wrappers, so it is unaffected. The runtime’s own assembly declared \<ABIInternal> on s390x (memmove, memclrNoHeapPointers, the race hooks, internal/bytealg) takes only integer and pointer arguments, so the float order does not reach it; reflect follows the same rule as the compiler. Without the experiment, or with GOEXPERIMENT=decimal,decimalsoft, FPRs are assigned in order as upstream does.
 
 ### Pair registers
 
@@ -175,7 +175,7 @@ Every DFP instruction that rounds is given its rounding method in its M3 or M4 f
 
 ## Worked example: `*r = *p + *q`
 
-One decimal128 addition through memory is 12 instructions on each target: two loads per operand, one load of the zero mask, the XOR on each high word, one DFP add, the XOR back, two stores and the return. The listings come from `GOEXPERIMENT=decimal GOOS=linux go build -gcflags=-S` with the compiler at fb58f3bb87; comments are added.
+One decimal128 addition through memory is 12 instructions in the assembler listing on each target, and 13 machine instructions, because the symbolic FMOVD that loads the zero mask from read-only data assembles to two (an address computation and the load). The listing has two loads per operand, one load of the zero mask, the XOR on each high word, one DFP add, the XOR back, two stores and the return. The listings come from `GOEXPERIMENT=decimal GOOS=linux go build -gcflags=-S` with the compiler at fb58f3bb87; comments are added.
 
 ```go
 func Add128(r, p, q *decimal128) { *r = *p + *q }
@@ -215,7 +215,7 @@ FMOVD F2, 8(R2)                      // low word of the sum
 JMP   R14
 ```
 
-The same function on decimal64 is 9 instructions on each target: one load per operand, the mask load, the XOR on each, DADD or ADTRA, the XOR back, one store and the return. Between two decimal operations in registers, the XORs cancel and only the DFP instructions remain.
+The same function on decimal64 is 9 instructions in the listing (10 machine instructions) on each target: one load per operand, the mask load, the XOR on each, DADD or ADTRA, the XOR back, one store and the return. Between two decimal operations in registers, the XORs cancel and only the DFP instructions remain.
 
 ## Decimal floating point on ppc64le
 
@@ -297,7 +297,7 @@ s390x shares ppc64le’s generic DPD ops; S390X.rules translates POWER’s encod
 
 ### Measured effect of the memory-form VX
 
-Moving the zero-mask XOR from GPRs (LGDR, XIHF, LDGR) to VX in FPRs made `*r = *p + *q` 12 instructions for decimal128 (was 16) and 9 for decimal64 (was 11). On the z17 VM, decimal128 Add and Sub took 28–29% less time, and a decimal128 running sum took 59% less time with the loop-variable change (a 2.44× speedup); the geomean over 15 benchmarks was 16% less time.
+Moving the zero-mask XOR from GPRs (LGDR, XIHF, LDGR) to VX in FPRs made `*r = *p + *q` 12 instructions for decimal128 (was 16) and 9 for decimal64 (was 11), counted in the assembler listing. On the z17 VM, decimal128 Add and Sub took 28–29% less time, and a decimal128 running sum took 59% less time with the loop-variable change (a 2.44× speedup); the geomean over 15 benchmarks was 16% less time.
 
 ## QuoQuantize in a single rounding
 
@@ -315,7 +315,7 @@ The instructions’ result is used unless one of these holds; then internal/deci
 - **The quotient already has q’s exponent and may be inexact.** The quantize drops no digit, so Round05Up’s adjusted last digit would stand. That happens when the quotient has full precision (34 digits for decimal128, 16 for decimal64) or sits at the least exponent, where underflow may have dropped digits.
 - **The result is a NaN.** The kernel chooses the NaN’s payload by its own rules. This also covers an inexact quotient whose exponent is above q’s: it has full precision, so quantizing it is invalid.
 
-An exact quotient above q’s exponent is quantized exactly and needs no fallback.
+An exact quotient above q’s exponent is quantized exactly and needs no fallback when the rescaled coefficient fits the format’s precision. When it does not fit, the quantize is invalid and gives a NaN, which takes the fallback by the second rule.
 
 ### Testing for full precision
 
