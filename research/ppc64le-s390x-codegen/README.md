@@ -23,16 +23,7 @@ With GOEXPERIMENT=decimalsoft, both targets drop DFP and take the software path 
 
 A decimal operation on these targets passes through the same SSA phases as any other Go code; three places are decimal-specific: ssagen’s emitters, the decimal expand pass, and the target lowering rules. The diagram below shows the order (pass names as in ssacompile/compile.go).
 
-*Diagram: Decimal operations reach DFP instructions through decimal expand and the lowering rules (decimal path through the SSA passes · 8 stages)*
-
-ssagen ssagen/ssa.go, dpd.go, intrinsics.go · decimal64 operators → DPD ops; decimal128 operators → generic ops (Add128D…); math/decimal intrinsics\
-opt, generic cse, deadcode ssacompile/compile.go · equal decimal128 operations merged and dead ones removed before they are expanded\
-decimal expand ssacompile/decimalexpand\*.go · generic decimal128 ops → DPD ops, wrapped in the zero-mask XOR (DPDNative128, DPDMemory128)\
-expand calls, softdecimal, decompose builtin · decimal128 stays one SSA value (Decimal128Whole); decimal64 is retyped to uint64\
-decimal phi form ssacompile/decimalphi.go · a loop-carried decimal stays native, so the zero-mask XORs cancel inside the loop\
-lower ssa/\_gen/PPC64.rules, S390X.rules · DPD ops → DADDQ, DQUAQ… or AXTRA, QAXTR…; decimal128 loads, stores and words → Pair ops\
-regalloc ssa/config.go: RegPairs, RegAliases · pair registers: ppc64le P0–P15 = F2n:F2n+1; s390x P0, P1, P4, P5… = Fn:Fn+2\
-code generation and assembly ppc64/ssa.go, s390x/ssa.go, s390x/dfp.go, cmd/internal/obj · pair halves named by Value.PairRegs; rounding-direction set and clear sequences; encodings
+![Decimal operations reach DFP instructions through decimal expand and the lowering rules](pipeline.svg)
 
 Two representations meet in the pipeline:
 
