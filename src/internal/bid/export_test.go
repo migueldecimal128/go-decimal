@@ -387,3 +387,35 @@ func UBDQuoQuantizeGeneral128(x, y, q UBD128, mode RoundingDirection) UBD128 {
 	}
 	return r
 }
+
+// UBDReduceGeneral128 is UBDReduce128 as it was before its word path: every
+// operand unpacked. The tests compare the word path against it.
+func UBDReduceGeneral128(x UBD128) UBD128 {
+	kind, neg, c, exp := UBDUnpack128(x)
+	switch kind {
+	case KindNaN:
+		return ubdQuiet(x)
+	case KindInf:
+		return ubdInf(neg)
+	}
+	if cIsZero128(c) {
+		exp = 0
+	} else if q, ok := cDivExactPow10128(c, 1); ok && exp < MaxExp128 {
+		// reduce64's binary search on the number of trailing zeros,
+		// never past MaxExp128.
+		c, exp = q, exp+1
+		step := 1
+		for step*2 <= Precision128 {
+			step *= 2
+		}
+		for ; step > 0; step /= 2 {
+			if exp+step > MaxExp128 {
+				continue
+			}
+			if q, ok := cDivExactPow10128(c, step); ok {
+				c, exp = q, exp+step
+			}
+		}
+	}
+	return ubdFinite(neg, c, exp)
+}

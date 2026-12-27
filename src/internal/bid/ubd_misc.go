@@ -140,6 +140,21 @@ func UBDSameQuantum128(x, y UBD128) bool {
 // coefficient removed, as far as the exponent range allows, a zero at
 // exponent 0, an infinity as it is and a NaN made quiet.
 func UBDReduce128(x UBD128) UBD128 {
+	if x.Hi&UBDCoeffMaskHi == 0 {
+		if x.Lo == 0 {
+			return UBD128{Hi: x.Hi & UBDSignHi}
+		}
+		if x.Lo%10 != 0 {
+			return x
+		}
+		// Strip every trailing zero, then put back those past MaxExp128:
+		// a word has at most 19, so at most 19 go back, exactly.
+		c, e := ubdStripWord(x.Lo, int(int64(x.Hi)>>UBDExpShift))
+		if e > MaxExp128 {
+			c, e = c*pow10tab64[e-MaxExp128], MaxExp128
+		}
+		return UBD128{Hi: uint64(e)<<UBDExpShift | x.Hi&UBDSignHi, Lo: c}
+	}
 	kind, neg, c, exp := UBDUnpack128(x)
 	switch kind {
 	case KindNaN:
