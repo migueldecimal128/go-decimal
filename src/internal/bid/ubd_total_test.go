@@ -179,3 +179,81 @@ func nanTotalCompare(x, y bid.Uint128) int {
 	}
 	return c
 }
+
+// TestUBDTotalOrderWord checks the one-word path of UBDTotalCompare128 and
+// UBDTotalCompareMag128 on random pairs of finite one-word operands: zeros,
+// members of one cohort, near and far exponents (gaps up to and past 19
+// digits), and the exponent limits. The reference is the clause's order
+// computed with math/big, not TotalOrder128, which is UBDTotalOrder128.
+func TestUBDTotalOrderWord(t *testing.T) {
+	r := rand.New(rand.NewPCG(61, 27))
+	coef := func() uint64 {
+		switch r.IntN(4) {
+		case 0:
+			return 0
+		case 1:
+			return uint64(r.IntN(1000))
+		}
+		return r.Uint64() >> uint(r.IntN(64))
+	}
+	exp := func() int { return bid.MinExp128 + r.IntN(bid.MaxExp128-bid.MinExp128+1) }
+	for range 400000 {
+		xc, xe := coef(), exp()
+		var yc uint64
+		var ye int
+		switch r.IntN(4) {
+		case 0: // another member of x's cohort, or the same pattern
+			k := r.IntN(21) - 10
+			yc, ye = xc, xe
+			for ; k > 0 && yc <= ^uint64(0)/10 && ye > bid.MinExp128; k-- {
+				yc, ye = yc*10, ye-1
+			}
+			for ; k < 0 && yc%10 == 0 && ye < bid.MaxExp128; k++ {
+				yc, ye = yc/10, ye+1
+			}
+		case 1: // near exponents
+			yc, ye = coef(), min(max(xe+r.IntN(51)-25, bid.MinExp128), bid.MaxExp128)
+		default:
+			yc, ye = coef(), exp()
+		}
+		xneg, yneg := r.IntN(2) == 0, r.IntN(2) == 0
+		bx, okx := bid.Pack128(xneg, bid.Uint128{Lo: xc}, xe)
+		by, oky := bid.Pack128(yneg, bid.Uint128{Lo: yc}, ye)
+		if !okx || !oky {
+			continue
+		}
+		wx, wy := bid.UBDFromBID128(bx), bid.UBDFromBID128(by)
+		x, y := bid.UBD128{Lo: wx.Lo, Hi: wx.Hi}, bid.UBD128{Lo: wy.Lo, Hi: wy.Hi}
+		want := wordTotalCompare(xneg, xc, xe, yneg, yc, ye)
+		if got := bid.UBDTotalCompare128(x, y); got != want {
+			t.Fatalf("UBDTotalCompare128(%#x, %#x) = %d, want %d (%v %d E%d, %v %d E%d)", x, y, got, want, xneg, xc, xe, yneg, yc, ye)
+		}
+		if got, want := bid.UBDTotalCompareMag128(x, y), wordTotalCompare(false, xc, xe, false, yc, ye); got != want {
+			t.Fatalf("UBDTotalCompareMag128(%#x, %#x) = %d, want %d", x, y, got, want)
+		}
+	}
+}
+
+// wordTotalCompare is the order IEEE 754-2019 clause 5.10 gives two finite
+// values, the sign first, -0 before +0, then by value, then members of one
+// cohort by exponent, the smaller first for a positive value; reversed for
+// a negative one.
+func wordTotalCompare(xneg bool, xc uint64, xe int, yneg bool, yc uint64, ye int) int {
+	if xneg != yneg {
+		if xneg {
+			return -1
+		}
+		return 1
+	}
+	e := min(xe, ye)
+	xv := new(big.Int).Mul(new(big.Int).SetUint64(xc), new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(xe-e)), nil))
+	yv := new(big.Int).Mul(new(big.Int).SetUint64(yc), new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(ye-e)), nil))
+	c := xv.Cmp(yv)
+	if c == 0 {
+		c = cmpPos(xe, ye)
+	}
+	if xneg {
+		return -c
+	}
+	return c
+}

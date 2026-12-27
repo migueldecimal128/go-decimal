@@ -4,6 +4,8 @@
 
 package bid
 
+import "math/bits"
+
 // totalOrder of IEEE 754-2019 clause 5.10 on UBD. A UBD pattern is
 // canonical, so the order is total on every well-formed pattern, and two
 // patterns compare equal only when they are the same bits.
@@ -29,6 +31,23 @@ package bid
 // the total order of IEEE 754-2019 clause 5.10. It is 0 only when x and y
 // are the same pattern.
 func UBDTotalCompare128(x, y UBD128) int {
+	// One high word: one sign, and one exponent and the top of one
+	// coefficient, or one special kind and the top of one payload. The low
+	// words decide, and the result comes in few instructions, which a
+	// sort's mispredicted branches resolve on sooner.
+	if x.Hi == y.Hi {
+		xs := int(x.Hi >> UBDSignShift & 1)
+		c := cmpUint(x.Lo, y.Lo)
+		return (c ^ -xs) + xs // reversed for a negative x
+	}
+	if (x.Hi|y.Hi)&UBDCoeffMaskHi == 0 { // two finite one-word operands
+		xs, ys := int(x.Hi>>UBDSignShift&1), int(y.Hi>>UBDSignShift&1)
+		c := ubdTotalCompareMagWord(x, y)
+		c = (c ^ -xs) + xs // reversed for a negative x
+		d := ys - xs       // the sign order, when the signs differ
+		dm := -(d & 1)     // all ones when they do
+		return c&^dm | d&dm
+	}
 	xneg, yneg := x.Hi&UBDSignHi != 0, y.Hi&UBDSignHi != 0
 	if xneg != yneg {
 		if xneg {
@@ -60,6 +79,12 @@ func UBDTotalCompareMag128(x, y UBD128) int { return ubdTotalCompareMag128(x, y)
 // ubdTotalCompareMag128 orders the magnitudes of x and y, their signs
 // ignored, as totalOrder orders positive values.
 func ubdTotalCompareMag128(x, y UBD128) int {
+	if (x.Hi^y.Hi)&^UBDSignHi == 0 { // one high word but for the sign
+		return cmpUint(x.Lo, y.Lo)
+	}
+	if (x.Hi|y.Hi)&UBDCoeffMaskHi == 0 { // two finite one-word operands
+		return ubdTotalCompareMagWord(x, y)
+	}
 	xr, yr := ubdTotalRank(x), ubdTotalRank(y)
 	if xr != yr {
 		return cmpInt(xr, yr)
@@ -84,6 +109,28 @@ func ubdTotalCompareMag128(x, y UBD128) int {
 		return cmpUint(px, py)
 	}
 	return cmpUint(x.Lo, y.Lo)
+}
+
+// ubdTotalCompareMagWord is ubdTotalCompareMag128 for two finite operands
+// whose coefficients fit the low word, without a branch on the data: the
+// values compared as ubdCmpWord compares them, and equal values, members
+// of one cohort, by exponent, the smaller first.
+func ubdTotalCompareMagWord(x, y UBD128) int {
+	xc, yc := x.Lo, y.Lo
+	gap := int(int64(x.Hi)>>UBDExpShift - int64(y.Hi)>>UBDExpShift)
+	m := gap >> intSign // all ones if x has the smaller exponent, and y is scaled
+	a, b := xc^(xc^yc)&uint64(m), yc^(xc^yc)&uint64(m)
+	g := uint((gap ^ m) - m)
+	hi, lo := bits.Mul64(a, pow10tab64[min(g, maxWordGap)]) // no bounds check: g is unsigned
+	far := uint64(int64(maxWordGap)-int64(g)) >> 63 & ((a | -a) >> 63)
+	_, lt := bits.Sub64(lo, b, 0)
+	_, gt := bits.Sub64(b, lo, 0)
+	h := (hi|-hi)>>63 | far
+	c := int(gt|h) - int(lt&^h)
+	c = (c ^ m) - m                   // reversed if the operands were swapped
+	e := m | int(uint(-gap)>>intSign) // the order of the exponents
+	nz := -(c & 1)                    // all ones when the values differ
+	return c&nz | e&^nz
 }
 
 // The magnitude ranks of totalOrder.
