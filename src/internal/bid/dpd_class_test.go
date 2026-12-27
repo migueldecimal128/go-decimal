@@ -164,7 +164,7 @@ func checkScale128(t *testing.T, x bid.Uint128, u bid.UBD128, i int) {
 		}
 	}
 	for _, n := range []int{0, 1, -1, 33, -34, i%9000 - 4500, bid.MaxExp128 - e, bid.MaxExp128 - e + 1,
-		bid.MinExp128 - e, bid.MinExp128 - e - 1, 1 << 40, -1 << 40} {
+		bid.MinExp128 - e, bid.MinExp128 - e - 1, 1 << 30, -1 << 30} {
 		got, ok := bid.DPDScaleB128(x, n)
 		wantOK := kind == bid.KindFinite && e+n >= bid.MinExp128 && e+n <= bid.MaxExp128
 		if ok != wantOK {

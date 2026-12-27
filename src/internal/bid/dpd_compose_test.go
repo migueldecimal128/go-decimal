@@ -20,7 +20,8 @@ var composeDirs = []bid.RoundingDirection{
 // exponent maxExp: small ones, ones that take the exponent just past each
 // end of the range and far past it, and the extremes of an int.
 func composeShifts(exp, bias, maxExp int, r *rand.Rand) []int {
-	ns := []int{0, 1, -1, 7, -7, 1 << 62, -1 << 62}
+	const intBits = 32 << (^uint(0) >> 63) // the size of an int: 32 or 64
+	ns := []int{0, 1, -1, 7, -7, 1 << (intBits - 2), -1 << (intBits - 2)}
 	for _, t := range []int{-bias, maxExp} { // each end of the range
 		for _, d := range []int{-40, -35, -17, -2, -1, 0, 1, 2, 17, 35, 40} {
 			ns = append(ns, t+d-exp)
