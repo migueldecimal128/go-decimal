@@ -101,7 +101,17 @@ func ubdDivTTE128(x, y UBD128) UBD128 {
 		if u128GtMaxCoeff(q) {
 			return ubdDivLong128(x, y, mode)
 		}
-		if k > 0 {
+		if k > 0 && xhi == 0 {
+			// A one-word quotient strips in the word: all its
+			// trailing zeros, then back those past k, at most 19.
+			if a%10 == 0 {
+				c, n := ubdStripWord(a, 0)
+				if n > k {
+					c, n = c*pow10tab64[n-k], k
+				}
+				q, k = Uint128{Lo: c}, k-n
+			}
+		} else if k > 0 {
 			q, k = strip128(q, k, 1)
 		}
 		if r, ok := ubdPackWord(neg, q.Hi, q.Lo, exp-k); ok {

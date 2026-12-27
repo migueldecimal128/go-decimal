@@ -469,3 +469,7 @@ func remExactRound128(neg bool, c coef128, exp int) UBD128 {
 	z, _ := ubdRoundFloor128(neg, cMulFull128(c, cPow10128(0)), exp, classZero, RoundTiesToEven, MinExp128)
 	return z
 }
+
+// UBDDivLong128 is ubdDivLong128, the division that decides every operand
+// from the start, against which the tests check the kernel's paths.
+var UBDDivLong128 = ubdDivLong128
