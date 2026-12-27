@@ -323,3 +323,67 @@ var (
 // tests run the instructions the compiler lowers them to (CZXT, ESXTR).
 func DPDToAscii32Digits128(z *[32]byte, x Uint128) { dpdToAscii32Digits128(z, x) }
 func DPDCoeffDigitLen128(x Uint128) int            { return dpdCoeffDigitLen128(x) }
+
+// UBDPack128 packs a finite UBD value, for the tests to build operands.
+var UBDPack128 = ubdPack128
+
+// UBDQuoQuantizeGeneral128 is UBDQuoQuantize128 as it was before its word
+// paths: the general path alone, every operand unpacked. The tests compare
+// the word paths against it.
+func UBDQuoQuantizeGeneral128(x, y, q UBD128, mode RoundingDirection) UBD128 {
+	xk, xneg, xc, xe := UBDUnpack128(x)
+	yk, yneg, yc, ye := UBDUnpack128(y)
+	qk, e := ubdKindExp(q)
+	neg := xneg != yneg
+	switch {
+	case xk == KindNaN || yk == KindNaN || qk == KindNaN:
+		return ubdNaN3(x, y, q)
+	case xk == KindInf && yk == KindInf:
+		return ubdQNaN
+	case xk == KindInf:
+		if qk == KindInf {
+			return ubdInf(neg)
+		}
+		return ubdQNaN
+	case yk == KindInf:
+		if qk == KindInf {
+			return ubdQNaN
+		}
+		r, _ := ubdRoundFloor128(neg, wide128{}, e, classZero, mode, e)
+		return r
+	case cIsZero128(yc):
+		if !cIsZero128(xc) && qk == KindInf {
+			return ubdInf(neg)
+		}
+		return ubdQNaN
+	case qk == KindInf:
+		return ubdQNaN
+	case cIsZero128(xc):
+		r, _ := ubdRoundFloor128(neg, wide128{}, e, classZero, mode, e)
+		return r
+	}
+	dx, dy := cDigits128(xc), cDigits128(yc)
+	var c, rem, d coef128
+	class := classZero
+	if s := xe - ye - e; s >= 0 {
+		if dx-1+s-dy >= Precision128 {
+			return ubdQNaN
+		}
+		c, rem = cDivFull128(cMulPow10Full128(xc, s), yc)
+		d = yc
+	} else if t := -s; t > dx-dy+1 {
+		class = classBelowHalf
+	} else {
+		d = cMulPow10128(yc, t)
+		c, rem = cDivFull128(wide128{Lo: xc}, d)
+	}
+	if !cIsZero128(rem) {
+		other, _ := cSub128(d, rem)
+		class = cClass128(rem, other)
+	}
+	r, st := ubdRoundFloor128(neg, wide128{Lo: c}, e, class, mode, e)
+	if rk, re := ubdKindExp(r); st&Overflow != 0 || rk != KindFinite || re != e {
+		return ubdQNaN
+	}
+	return r
+}

@@ -172,6 +172,54 @@ func UBDReduce128(x UBD128) UBD128 {
 // UBDQuoQuantize128 is QuoQuantize128 on UBD: x / y rounded once in mode to
 // the exponent of q, or a NaN when the result needs another exponent.
 func UBDQuoQuantize128(x, y, q UBD128, mode RoundingDirection) UBD128 {
+	// The word path: finite x and y with one-word coefficients (a special
+	// value has its prefix in the high coefficient bits), y nonzero, and q
+	// finite. x / y at the exponent of q is a·10^s / b or a / (b·10^-s),
+	// one integer division, rounded by its remainder r against b-r (not
+	// 2r, which can overflow). The increment cannot overflow: a remainder
+	// means b >= 2, so the quotient is at most half the dividend. A scaled
+	// divisor past a word, a scale past pow10tab64, and a quotient past
+	// MaxCoeff128 (a NaN) take the general path below.
+	if (x.Hi|y.Hi)&UBDCoeffMaskHi == 0 && y.Lo != 0 && q.Hi>>60 != UBDSpecialTag {
+		e := int(int64(q.Hi) >> UBDExpShift)
+		s := int(int64(x.Hi)>>UBDExpShift) - int(int64(y.Hi)>>UBDExpShift) - e
+		a, b := x.Lo, y.Lo
+		var hi uint64
+		if uint(s) < uint(len(pow10tab64)) {
+			hi, a = bits.Mul64(a, pow10tab64[s])
+		} else if uint(-s) < uint(len(pow10tab64)) {
+			hi, b = bits.Mul64(b, pow10tab64[-s])
+		} else {
+			hi = 1
+		}
+		if hi == 0 {
+			c := a / b
+			neg := (x.Hi^y.Hi)&UBDSignHi != 0
+			if r := a - c*b; r != 0 {
+				c += roundInc(class64(r, b-r), mode, neg, c&1 != 0, mode == Round05Up && cZeroOrFive64(c))
+			}
+			if z, ok := ubdPackWord(neg, 0, c, e); ok {
+				return z
+			}
+		} else if uint(s) < uint(len(pow10tab64)) {
+			// The scaled dividend takes two words, and so may the
+			// quotient: the high word by b, then the remainder and the
+			// low word by b, which bits.Div64 takes since hi-ch*b < b.
+			// Written apart from the one-word division above, which it
+			// slowed by 0.5 ns when the two shared one block.
+			ch := hi / b
+			c, r := bits.Div64(hi-ch*b, a, b)
+			neg := (x.Hi^y.Hi)&UBDSignHi != 0
+			if r != 0 {
+				var carry uint64
+				c, carry = bits.Add64(c, roundInc(class64(r, b-r), mode, neg, c&1 != 0, mode == Round05Up && cZeroOrFive128(coef128{Hi: ch, Lo: c})), 0)
+				ch += carry
+			}
+			if z, ok := ubdPackWord(neg, ch, c, e); ok {
+				return z
+			}
+		}
+	}
 	xk, xneg, xc, xe := UBDUnpack128(x)
 	yk, yneg, yc, ye := UBDUnpack128(y)
 	qk, e := ubdKindExp(q)
