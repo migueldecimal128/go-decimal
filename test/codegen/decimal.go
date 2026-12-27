@@ -710,6 +710,31 @@ func Sum64(a []decimal64) decimal64 {
 	return s
 }
 
+// A running sum that starts from a parameter also stays native in the
+// loop: the parameter is changed to the native encoding once, before the
+// loop, and the sum back once, after it, not in each iteration. The sum
+// is in the parameter's pair (F2:F3 on linux/ppc64le, F0:F2 on
+// linux/s390x), and the mask stays in an FPR through the loop.
+func SumFrom128(s decimal128, a []decimal128) decimal128 {
+	for _, v := range a {
+		// ppc64le:"DADDQ" "XXLXOR" -"XXLXOR VS2, VS[0-9]+, VS2" -"FMOVD [$]f64" -"CALL"
+		// s390x:"AXTRA" "VX" -"VX V[0-9]+, V0, V0" -"FMOVD [$]f64" -"CALL"
+		s += v
+	}
+	return s
+}
+
+// The same for a decimal64 sum from a parameter (F1 on linux/ppc64le, F0
+// on linux/s390x), which also stays in an FPR.
+func SumFrom64(s decimal64, a []decimal64) decimal64 {
+	for _, v := range a {
+		// ppc64le:"DADD" -"XXLXOR VS1, VS[0-9]+, VS1" -"MTVSRD" -"MFVSRD" -"FMOVD [$]f64" -"CALL"
+		// s390x:"ADTRA" -"VX V[0-9]+, V0, V0" -"LDGR" -"LGDR" -"FMOVD [$]f64" -"CALL"
+		s += v
+	}
+	return s
+}
+
 // A chain of decimal128 operations has no moves between its
 // instructions: each operand is loaded into a pair, changed to the
 // native encoding there, and the result of each instruction is the next

@@ -19,11 +19,12 @@ import (
 // at the bottom: the two conversions cancel between operations, but not
 // across the phi that joins the iterations.
 //
-// A phi whose arguments are conversions (or constants) and some of whose
-// uses are conversions is replaced by a phi of the arguments before
-// their conversion, and the old phi becomes the conversion of the new
-// one, for its other uses and for the debug information of the
-// variable. Late opt then cancels the conversions in the loop. The
+// A phi some of whose uses are conversions is replaced by a phi of its
+// arguments in the native encoding: a conversion's argument, a constant
+// converted at compile time, or any other value converted in the block
+// it comes from, when the change removes more conversions than it adds.
+// The old phi becomes the conversion of the new one, for its other uses
+// and for the debug information of the variable. Late opt then cancels the conversions in the loop. The
 // conversion is the same XOR in both directions: DPDNative128 and
 // DPDMemory128 on a whole decimal128, an Xor64 with DPDZero64 or
 // DPDZero128Hi on a word.
@@ -57,8 +58,9 @@ func decimalPhiForm(f *ssa.Func) {
 			}
 		}
 		changed := false
+		nest := ssa.Loopnestfor(f) // the pass changes values, not the CFG
 		for _, v := range phis {
-			if decimalPhiNative(f, v, uses[v]) {
+			if decimalPhiNative(f, nest, v, uses[v]) {
 				changed = true
 			}
 		}
@@ -120,7 +122,7 @@ func (c *phiConversion) constant(f *ssa.Func, a *ssa.Value) *ssa.Value {
 }
 
 // decimalPhiNative applies decimalPhiForm to the phi v with uses uses.
-func decimalPhiNative(f *ssa.Func, v *ssa.Value, uses []phiUse) bool {
+func decimalPhiNative(f *ssa.Func, nest *ssa.LoopNest, v *ssa.Value, uses []phiUse) bool {
 	var c phiConversion
 	switch {
 	case v.Type.IsDecimal() && v.Type.Size() == 16:
@@ -153,24 +155,51 @@ func decimalPhiNative(f *ssa.Func, v *ssa.Value, uses []phiUse) bool {
 
 	// What the change removes and what it adds, counted in conversions:
 	// a use that converts v cancels; any other needs the memory form,
-	// converted once in each block where it is needed.
-	removed, added := 0, 0
+	// converted once in each block where it is needed. Those in the loop
+	// that v heads run every iteration and decide first; the rest, run
+	// once, decide a tie.
+	var loop *ssa.Loop
+	if l := nest.B2L[v.Block.ID]; l != nil && l.Header == v.Block {
+		loop = l
+	}
+	inLoop := func(b *ssa.Block) bool {
+		for l := nest.B2L[b.ID]; loop != nil && l != nil; l = l.Outer {
+			if l == loop {
+				return true
+			}
+		}
+		return false
+	}
+	removed, added, removedIn, addedIn := 0, 0, 0, 0
+	remove := func(b *ssa.Block) {
+		removed++
+		if inLoop(b) {
+			removedIn++
+		}
+	}
+	add := func(b *ssa.Block) {
+		added++
+		if inLoop(b) {
+			addedIn++
+		}
+	}
 	blocks := make(map[*ssa.Block]bool)
 	for _, u := range uses {
 		switch {
 		case u.v == v:
 			// its own argument: the new phi
 		case converts(u):
-			removed++
+			remove(u.b)
 		case !blocks[u.b]:
 			blocks[u.b] = true
-			added++
+			add(u.b)
 		}
 	}
 	if removed == 0 {
 		return false
 	}
 	args := make([]*ssa.Value, len(v.Args))
+	var entering []int // arguments converted in their predecessors
 	for i, a := range v.Args {
 		switch x, ok := c.of(a); {
 		case a == v:
@@ -178,16 +207,38 @@ func decimalPhiNative(f *ssa.Func, v *ssa.Value, uses []phiUse) bool {
 		case ok:
 			args[i] = x
 			if a.Uses == 1 {
-				removed++
+				remove(a.Block)
 			}
 		default:
+			// A constant converts at compile time. Any other value that
+			// enters the loop v heads, such as a parameter the loop
+			// starts from, converts once in the block it comes from;
+			// one that comes round the loop, or into a phi that heads
+			// none, leaves v as it is.
 			if args[i] = c.constant(f, a); args[i] == nil {
-				return false
+				pred := v.Block.Preds[i].Block()
+				if loop == nil || inLoop(pred) {
+					return false
+				}
+				entering = append(entering, i)
+				add(pred)
 			}
 		}
 	}
-	if removed <= added {
+	if removedIn != addedIn {
+		if removedIn < addedIn {
+			return false
+		}
+	} else if removed <= added {
 		return false
+	}
+	for _, i := range entering {
+		a, b := v.Args[i], v.Block.Preds[i].Block()
+		if c.whole {
+			args[i] = b.NewValue1(v.Pos, ssaop.OpDPDNative128, v.Type, a)
+		} else {
+			args[i] = b.NewValue2(v.Pos, ssaop.OpXor64, v.Type, a, f.ConstInt64(v.Type, c.mask))
+		}
 	}
 
 	p := v.Block.NewValue0(v.Pos, ssaop.OpPhi, v.Type)
