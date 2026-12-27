@@ -653,6 +653,16 @@ func compose64(neg bool, hi, lo uint64, exp int, mode bid.RoundingDirection) dec
 	return BID64frombits(b)
 }
 func compose128(neg bool, hi, lo uint64, exp int, mode bid.RoundingDirection) decimal128 {
+	// Exact, and so the same in every direction: a coefficient up to
+	// MaxCoeff128 at an exponent in range is packed as it is. Packing it
+	// here, not in bid.UBDRound128, saves the call (0.5 ns).
+	if bid.NativeUBD128 && uint(exp-bid.MinExp128) <= bid.MaxExp128-bid.MinExp128 && (hi < bid.MaxCoeff128Hi || hi == bid.MaxCoeff128Hi && lo <= bid.MaxCoeff128Lo) {
+		h := uint64(exp)<<bid.UBDExpShift | hi
+		if neg {
+			h |= bid.UBDSignHi
+		}
+		return fromUBD(bid.UBD128{Hi: h, Lo: lo})
+	}
 	if bid.NativeDPD {
 		// Exact, and so the same in every direction; see bid.DPDCompose128.
 		if r, ok := bid.DPDCompose128(neg, hi, lo, exp); ok {

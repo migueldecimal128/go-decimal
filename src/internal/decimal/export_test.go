@@ -4,6 +4,8 @@
 
 package decimal
 
+import "internal/bid"
+
 // The multiple-precision arithmetic of mp.go and the integer helpers of
 // elementary.go, for the tests.
 
@@ -70,3 +72,20 @@ var (
 	Pow10Recip   = pow10Recip
 	MpPow10Recip = mpPow10Recip
 )
+
+// Compose128 is compose128, and ComposeGeneral128 is compose128 as it was
+// before its exact path on UBD targets: every coefficient rounded by
+// bid.UBDRound128 (bid.DPDCompose128 first where decimal128 is DPD).
+func Compose128(neg bool, hi, lo uint64, exp int, mode bid.RoundingDirection) decimal128 {
+	return compose128(neg, hi, lo, exp, mode)
+}
+
+func ComposeGeneral128(neg bool, hi, lo uint64, exp int, mode bid.RoundingDirection) decimal128 {
+	if bid.NativeDPD {
+		if r, ok := bid.DPDCompose128(neg, hi, lo, exp); ok {
+			return fromDPD(r)
+		}
+	}
+	r, _ := bid.UBDRound128(neg, bid.Uint128{Hi: hi, Lo: lo}, exp, false, mode)
+	return fromUBD(r)
+}
