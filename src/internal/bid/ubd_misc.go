@@ -367,10 +367,12 @@ func ubdRemainder128(x, y UBD128, nearest bool) UBD128 {
 }
 
 // ubdRemExact128 follows remExact64 on UBD: an exact result, which
-// ubdRemainder128 has shown fits.
+// ubdRemainder128 has shown fits, packed as it is. Its exponent is an
+// operand's, and its coefficient is x's or below a divisor that is y's
+// coefficient, at most MaxCoeff128, or that is larger than x's: a
+// remainder below it is then x's, or for nearest less than x's.
 func ubdRemExact128(neg bool, c coef128, exp int) UBD128 {
-	z, _ := ubdRoundFloor128(neg, cMulFull128(c, cPow10128(0)), exp, classZero, RoundTiesToEven, MinExp128)
-	return z
+	return ubdFinite(neg, c, exp)
 }
 
 // UBDFMA128 is FMA128 on UBD: x × y + z rounded once in mode. Three

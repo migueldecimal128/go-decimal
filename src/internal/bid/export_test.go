@@ -419,3 +419,53 @@ func UBDReduceGeneral128(x UBD128) UBD128 {
 	}
 	return ubdFinite(neg, c, exp)
 }
+
+// UBDRemainderGeneral128 is ubdRemainder128's general path as it was
+// before its exact results were packed directly: each rounded by
+// ubdRoundFloor128. The tests compare UBDRem128 and UBDMod128 against it.
+func UBDRemainderGeneral128(x, y UBD128, nearest bool) UBD128 {
+	xk, neg, xc, xe := UBDUnpack128(x)
+	yk, _, yc, ye := UBDUnpack128(y)
+	if xk == KindNaN || yk == KindNaN {
+		return ubdNaN2(x, y)
+	}
+	if xk != KindFinite || (yk == KindFinite && cIsZero128(yc)) {
+		return ubdQNaN
+	}
+	if yk == KindInf {
+		return remExactRound128(neg, xc, xe)
+	}
+
+	k, Y := xe-ye, yc
+	if k < 0 {
+		scaled, overflow := cScale128(yc, -k)
+		if overflow {
+			return remExactRound128(neg, xc, xe)
+		}
+		k, Y = 0, scaled
+	}
+
+	r, odd := xc, false
+	if k > 0 || !cLt128(xc, Y) {
+		m, _ := cAdd128(Y, Y)
+		r = remScaled128(xc, k, m)
+		if !cLt128(r, Y) {
+			r, _ = cSub128(r, Y)
+			odd = true
+		}
+	}
+
+	if nearest {
+		twice, _ := cAdd128(r, r)
+		if c := cCmp128(twice, Y); c > 0 || (c == 0 && odd) {
+			r, _ = cSub128(Y, r)
+			neg = !neg
+		}
+	}
+	return remExactRound128(neg, r, min(xe, ye))
+}
+
+func remExactRound128(neg bool, c coef128, exp int) UBD128 {
+	z, _ := ubdRoundFloor128(neg, cMulFull128(c, cPow10128(0)), exp, classZero, RoundTiesToEven, MinExp128)
+	return z
+}
